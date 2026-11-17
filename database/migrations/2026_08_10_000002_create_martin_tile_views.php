@@ -11,6 +11,14 @@ return new class extends Migration
             return;
         }
 
+        // PostgreSQL cannot replace a view when its column signature changes.
+        // These views are derived artifacts, so recreate them safely on deploy.
+        DB::unprepared(<<<'SQL'
+            CREATE SCHEMA IF NOT EXISTS tiles;
+            DROP VIEW IF EXISTS tiles.distritos, tiles.vias, tiles.cabeamentos,
+                tiles.centrais, tiles.postes, tiles.antenas, tiles.equipamentos CASCADE;
+            SQL);
+
         DB::unprepared(<<<'SQL'
             CREATE SCHEMA IF NOT EXISTS tiles;
 

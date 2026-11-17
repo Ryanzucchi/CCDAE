@@ -15,7 +15,7 @@ class RadiacaoSolar extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'radiacao_solar';
+    protected $table = 'climate.radiacao_solar';
 
     public $timestamps = false;
 

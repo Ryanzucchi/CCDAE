@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class OsmBuilding extends Model
 {
+    protected $table = 'infrastructure.osm_buildings';
     protected $fillable = [
         'osm_id', 'osm_type', 'building', 'name', 'height', 'building_levels',
         'min_height', 'building_min_level', 'render_height', 'render_min_height',

@@ -15,7 +15,7 @@ class ParticulaAr extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'particulas_ar';
+    protected $table = 'climate.particulas_ar';
 
     public $timestamps = false;
 

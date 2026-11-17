@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InfracaoTransito extends Model
 {
-    protected $table = 'infracoes_transito';
+    protected $table = 'mobility.infracoes_transito';
 
     protected $fillable = [
         'via_transito_id', 'distrito_id', 'registrado_por', 'codigo', 'tipo', 'placa',

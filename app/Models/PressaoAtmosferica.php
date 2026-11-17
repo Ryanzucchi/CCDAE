@@ -15,7 +15,7 @@ class PressaoAtmosferica extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'pressao_atmosferica';
+    protected $table = 'climate.pressao_atmosferica';
 
     public $timestamps = false;
 

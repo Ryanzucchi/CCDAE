@@ -10,7 +10,7 @@ class CentralDistribuicao extends Model
 {
     use LogsActivity;
 
-    protected $table = 'centrais_distribuicao';
+    protected $table = 'infrastructure.centrais_distribuicao';
 
     protected $guarded = [];
 

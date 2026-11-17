@@ -25,8 +25,8 @@ class EnergyAnalyticsService
         }
 
         $districts = Distrito::query()->whereNotNull('geojson')->get(['id', 'nome', 'geojson', 'latitude', 'longitude', 'populacao', 'consumo_medio_kwh']);
-        $posts = DB::table('postes')->selectRaw('distrito_id, count(*) total')->groupBy('distrito_id')->pluck('total', 'distrito_id');
-        $cables = DB::table('cabeamentos')->whereIn('tipo_cabo', ['eletrico_baixa_tensao', 'eletrico_alta_tensao'])->selectRaw('distrito_id, count(*) total')->groupBy('distrito_id')->pluck('total', 'distrito_id');
+        $posts = DB::table('infrastructure.postes')->selectRaw('distrito_id, count(*) total')->groupBy('distrito_id')->pluck('total', 'distrito_id');
+        $cables = DB::table('infrastructure.cabeamentos')->whereIn('tipo_cabo', ['eletrico_baixa_tensao', 'eletrico_alta_tensao'])->selectRaw('distrito_id, count(*) total')->groupBy('distrito_id')->pluck('total', 'distrito_id');
         foreach (array_intersect($types, ['consumo', 'populacao']) as $type) {
             $data[$type] = [];
         }
@@ -54,7 +54,7 @@ class EnergyAnalyticsService
     private function density(): array
     {
         $grid = new DensityGrid;
-        DB::table('postes')->whereNotNull('latitude')->whereNotNull('longitude')->orderBy('id')->select(['id', 'latitude', 'longitude'])->chunkById(5000,
+        DB::table('infrastructure.postes')->whereNotNull('latitude')->whereNotNull('longitude')->orderBy('id')->select(['id', 'latitude', 'longitude'])->chunkById(5000,
             fn ($posts) => $posts->each(fn ($post) => $grid->add((float) $post->longitude, (float) $post->latitude, 'postes')));
 
         return $grid->features('Concentração local de postes', ['postes'], ['spatialModel' => 'pole-density-grid', 'cellSizeMeters' => 125]);

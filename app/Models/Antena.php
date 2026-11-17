@@ -10,7 +10,7 @@ class Antena extends Model
 {
     use LogsActivity;
 
-    protected $table = 'antenas';
+    protected $table = 'infrastructure.antenas';
 
     protected $guarded = [];
 

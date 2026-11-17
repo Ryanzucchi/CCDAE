@@ -15,7 +15,7 @@ class EstacaoMeteorologica extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'estacoes_meteorologicas';
+    protected $table = 'climate.estacoes_meteorologicas';
 
     protected $fillable = [
         'distrito_id',

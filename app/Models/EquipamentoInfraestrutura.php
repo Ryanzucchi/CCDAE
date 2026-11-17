@@ -10,7 +10,7 @@ class EquipamentoInfraestrutura extends Model
 {
     use LogsActivity;
 
-    protected $table = 'equipamentos_infraestrutura';
+    protected $table = 'infrastructure.equipamentos_infraestrutura';
 
     protected $guarded = [];
 

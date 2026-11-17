@@ -15,7 +15,7 @@ class VentoRegistrado extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'vento_registrado';
+    protected $table = 'climate.vento_registrado';
 
     public $timestamps = false;
 

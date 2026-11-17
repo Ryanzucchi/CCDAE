@@ -15,7 +15,7 @@ class RegiaoClimatica extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'regioes_climaticas';
+    protected $table = 'climate.regioes_climaticas';
 
     protected $fillable = [
         'nome',

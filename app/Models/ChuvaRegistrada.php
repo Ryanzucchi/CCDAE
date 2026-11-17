@@ -15,7 +15,7 @@ class ChuvaRegistrada extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'chuva_registrada';
+    protected $table = 'climate.chuva_registrada';
 
     public $timestamps = false;
 

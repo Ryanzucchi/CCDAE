@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 function maplibreWorkerDependencies() {
     return {
@@ -16,6 +17,11 @@ function maplibreWorkerDependencies() {
 }
 
 export default defineConfig({
+    resolve: {
+        alias: {
+            'maplibre-gl': fileURLToPath(new URL('./node_modules/maplibre-gl', import.meta.url)),
+        },
+    },
     plugins: [
         maplibreWorkerDependencies(),
         laravel({
@@ -32,7 +38,7 @@ export default defineConfig({
                 'resources/js/maps/energy-infrastructure-map.js',
                 'resources/js/maps/internet-maps.js',
                 'resources/js/maps/internet-infrastructure-map.js',
-                'resources/js/vendor/geoveil/index.js',
+                'resources/js/geoveil.js',
             ],
             refresh: true,
         }),

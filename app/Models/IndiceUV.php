@@ -15,7 +15,7 @@ class IndiceUV extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'indice_uv';
+    protected $table = 'climate.indice_uv';
 
     public $timestamps = false;
 

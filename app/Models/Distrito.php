@@ -16,7 +16,7 @@ class Distrito extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'distritos';
+    protected $table = 'geo.distritos';
 
     protected $fillable = [
         'nome',

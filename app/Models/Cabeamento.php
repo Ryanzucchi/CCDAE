@@ -10,7 +10,7 @@ class Cabeamento extends Model
 {
     use LogsActivity;
 
-    protected $table = 'cabeamentos';
+    protected $table = 'infrastructure.cabeamentos';
 
     protected $guarded = [];
 

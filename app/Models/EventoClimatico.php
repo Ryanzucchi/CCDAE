@@ -15,7 +15,7 @@ class EventoClimatico extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'eventos_climaticos';
+    protected $table = 'climate.eventos_climaticos';
 
     protected $fillable = [
         'distrito_id',

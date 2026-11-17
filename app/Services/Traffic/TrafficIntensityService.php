@@ -19,7 +19,7 @@ class TrafficIntensityService
     public function calculate(Carbon $periodStart, Carbon $periodEnd, ?string $requestedType = null): array
     {
         $vias = ViaTransito::query()->get(['id', 'nome', 'geojson'])->keyBy('id');
-        $records = DB::table('registro_transitos')
+        $records = DB::table('mobility.registro_transitos')
             ->whereBetween('timestamp', [$periodStart, $periodEnd])
             ->get(['via_transito_id', 'veiculos_total', 'acidentes_ativos', 'obras_ativas'])
             ->groupBy('via_transito_id');

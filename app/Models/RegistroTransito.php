@@ -10,7 +10,7 @@ class RegistroTransito extends Model
 {
     use HasFactory;
 
-    protected $table = 'registro_transitos';
+    protected $table = 'mobility.registro_transitos';
 
     // The primary key is composite (via_transito_id, timestamp)
     // TimescaleDB doesn't use the standard Eloquent auto-incrementing ID for hypertables

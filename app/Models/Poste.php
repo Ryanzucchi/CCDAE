@@ -10,7 +10,7 @@ class Poste extends Model
 {
     use LogsActivity;
 
-    protected $table = 'postes';
+    protected $table = 'infrastructure.postes';
 
     protected $guarded = [];
 

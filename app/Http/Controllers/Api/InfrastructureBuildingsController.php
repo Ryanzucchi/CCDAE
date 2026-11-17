@@ -15,7 +15,11 @@ class InfrastructureBuildingsController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         try {
-            $bbox = BoundingBox::parse((string) $request->query('bbox', ''), (float) config('osm.buildings.viewport_max_area_degrees'));
+            $bboxValue = $request->query('bbox');
+            if (! $bboxValue && $request->has(['west', 'south', 'east', 'north'])) {
+                $bboxValue = implode(',', [$request->query('west'), $request->query('south'), $request->query('east'), $request->query('north')]);
+            }
+            $bbox = BoundingBox::parse((string) $bboxValue, (float) config('osm.buildings.viewport_max_area_degrees'));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -29,7 +33,7 @@ class InfrastructureBuildingsController extends Controller
     private function featureCollection(array $bbox): array
     {
         [$minLng, $minLat, $maxLng, $maxLat] = $bbox;
-        $query = DB::table('osm_buildings')->select([
+        $query = DB::table('infrastructure.osm_buildings')->select([
             'id', 'osm_id', 'osm_type', 'building', 'name', 'height', 'render_height',
             'render_min_height', 'building_levels', 'height_source',
         ])->limit(10000);

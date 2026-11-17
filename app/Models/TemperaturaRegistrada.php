@@ -15,7 +15,7 @@ class TemperaturaRegistrada extends Model
         return LogOptions::defaults()->logAll(); // Registra todas as mudanças
     }
 
-    protected $table = 'temperatura_registrada';
+    protected $table = 'climate.temperatura_registrada';
 
     public $timestamps = false;
 

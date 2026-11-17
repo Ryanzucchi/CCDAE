@@ -10,7 +10,7 @@ class ViaTransito extends Model
 {
     use HasFactory;
 
-    protected $table = 'via_transitos';
+    protected $table = 'mobility.via_transitos';
 
     protected $fillable = [
         'distrito_id',

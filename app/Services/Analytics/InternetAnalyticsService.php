@@ -33,10 +33,10 @@ class InternetAnalyticsService
     {
         $grid = new DensityGrid;
         foreach (['antenas' => 'antenas', 'equipamentos_infraestrutura' => 'equipamentos'] as $table => $kind) {
-            DB::table($table)->whereNotNull('latitude')->whereNotNull('longitude')->orderBy('id')->chunkById(3000,
+            DB::table('infrastructure.'.$table)->whereNotNull('latitude')->whereNotNull('longitude')->orderBy('id')->chunkById(3000,
                 fn ($rows) => $rows->each(fn ($row) => $grid->add((float) $row->longitude, (float) $row->latitude, $kind)), 'id', 'id');
         }
-        $cables = DB::table('cabeamentos')->whereIn('tipo_cabo', ['fibra_optica', 'fibra_backbone', 'cobre_telefonia']);
+        $cables = DB::table('infrastructure.cabeamentos')->whereIn('tipo_cabo', ['fibra_optica', 'fibra_backbone', 'cobre_telefonia']);
         DB::getDriverName() === 'pgsql' ? $cables->whereNotNull('geom')->selectRaw('ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.00003)) geometry') : $cables->whereNotNull('geojson')->selectRaw('geojson as geometry');
         $cables->orderBy('id')->chunk(1000, function ($rows) use ($grid): void {
             foreach ($rows as $row) {

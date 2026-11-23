@@ -25,4 +25,9 @@ return [
     'spatial' => [
         'driver' => env('GEOVEIL_SPATIAL_DRIVER', 'auto'),
     ],
+
+    'assets' => [
+        'vite' => true,
+        'entry' => 'resources/js/geoveil.js',
+    ],
 ];

@@ -1,4 +1,4 @@
 <?php
 namespace App\GeoVeil\Pages;
-use GeoVeil\Page;
-final class MapaObras extends Page { protected static ?string $navigationLabel = 'Mapa de obras'; protected static ?string $slug = 'mapa-obras'; }
+use App\GeoVeil\Pages\MapPage;
+final class MapaObras extends MapPage { protected static ?string $navigationLabel = 'Mapa de obras'; protected static ?string $slug = 'mapa-obras'; }

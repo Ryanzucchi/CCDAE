@@ -1,4 +1,4 @@
 <?php
 namespace App\GeoVeil\Pages;
-use GeoVeil\Page;
-final class MapaTransito extends Page { protected static ?string $navigationLabel = 'Mapa de trânsito'; protected static ?string $slug = 'mapa-transito'; }
+use App\GeoVeil\Pages\MapPage;
+final class MapaTransito extends MapPage { protected static ?string $navigationLabel = 'Mapa de trânsito'; protected static ?string $slug = 'mapa-transito'; }

@@ -47,8 +47,10 @@ A aplicação utiliza uma stack moderna focada em escalabilidade para grande vol
 - **Filament V5**: Framework TALL (Tailwind, Alpine, Laravel, Livewire) utilizado para criar todo o painel de administração e gráficos (ChartWidgets).
 - **Livewire 3 & Alpine.js**: Reatividade full-stack sem a necessidade de APIs pesadas, gerenciando os estados do frontend.
 - **Tailwind CSS**: Estilização utilitária e design system da aplicação.
+- **Iconsax**: conjunto único de ícones do painel, via `iconsax` no frontend e `saade/blade-iconsax` nas views Blade.
 
 ### Inteligência Geoespacial
+- **GeoVeil 2**: pacote responsável pelo runtime, layout, navegação, tema, camadas e interação dos mapas; o CCDAE declara somente descritores, consultas e dados de domínio.
 - **MapLibre GL JS**: motor principal dos mapas 2D e analíticos, com renderização WebGL e `feature-state` para dados temporais.
 - **Martin + PostGIS**: publicação de camadas vetoriais MVT diretamente das geometrias nativas do PostgreSQL.
 - **GeoJSON e Turf.js**: contratos de intercâmbio, amostragem espacial e cálculos geográficos no cliente.
@@ -111,14 +113,16 @@ Em distritos onde as fronteiras exatas (`geojson`) não foram cadastradas, o fro
    cd ccdae
    ```
 
-2. **Instale as dependências PHP via Composer:**
-   ```bash
-   composer install
-   ```
-
-3. **Inicie os containers:**
+2. **Inicie os containers:**
    ```bash
    docker compose up -d --build
+   ```
+
+3. **Instale as dependências dentro do container:**
+   O pacote local `../geoveil` é montado em `/var/www/geoveil`; o repositório `path` do Composer o resolve e copia para `vendor`:
+   ```bash
+   docker compose exec phpccdae composer install
+   docker compose exec phpccdae npm install
    ```
 
 4. **Prepare o ambiente e o Banco de Dados:**
@@ -130,12 +134,16 @@ Em distritos onde as fronteiras exatas (`geojson`) não foram cadastradas, o fro
 
 5. **Compile o frontend:**
    ```bash
-   npm install
-   npm run build
+   docker compose exec phpccdae npm run build
    ```
 
 6. **Acesso:**
    Acesse `http://localhost:8787` (ou o domínio configurado no ambiente).
+
+7. **Verificar fronteira do GeoVeil:**
+   ```bash
+   npm run verify:geoveil
+   ```
 
 ---
 

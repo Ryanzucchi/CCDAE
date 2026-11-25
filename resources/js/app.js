@@ -1,4 +1,5 @@
 import './bootstrap';
+import 'iconsax';
 
 import Alpine from 'alpinejs';
 

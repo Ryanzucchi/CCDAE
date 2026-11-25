@@ -25,6 +25,8 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 
 RUN apt-get update \
     && apt-get install -y git
+RUN git config --system --add safe.directory /var/www/html \
+    && git config --system --add safe.directory /var/www/geoveil
 
 # Atualize a lista de pacotes e instale as dependências
 RUN apt-get update && apt-get install -y libicu-dev

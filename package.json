@@ -4,7 +4,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "verify:geoveil": "bash scripts/verify-geoveil-boundary.sh"
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",
@@ -20,11 +21,8 @@
     },
     "dependencies": {
         "@geoveil/core": "file:../geoveil",
-        "@turf/turf": "^7.4.0",
         "animate.css": "^4.1.1",
-        "aos": "^2.3.4",
-        "chart.js": "^4.5.1",
         "daisyui": "^5.5.19",
-        "maplibre-gl": "^6.3.0"
+        "iconsax": "^0.1.1"
     }
 }

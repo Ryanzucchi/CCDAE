@@ -5,12 +5,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
       - ./storage/app/public:/var/www/html/public/storage
       - ./docker/php.ini:/usr/local/etc/php/conf.d/docker-php.ini
-      - ../geoveil:/var/www/packages/geoveil
+      - ../geoveil:/var/www/geoveil
     depends_on:
       postgres:
         condition: service_healthy
@@ -39,11 +40,12 @@ services:
   queue:
     image: ccdae-app:local
     command: sh -c "php artisan queue:work --sleep=3 --tries=2 --timeout=300 2>&1 | tee -a storage/logs/queue-worker.log"
+    working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
       - ./docker/php.ini:/usr/local/etc/php/conf.d/docker-php.ini
-      - ../geoveil:/var/www/packages/geoveil
+      - ../geoveil:/var/www/geoveil
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,11 +56,12 @@ services:
   scheduler:
     image: ccdae-app:local
     command: php artisan schedule:work
+    working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
       - ./docker/php.ini:/usr/local/etc/php/conf.d/docker-php.ini
-      - ../geoveil:/var/www/packages/geoveil
+      - ../geoveil:/var/www/geoveil
     depends_on:
       postgres:
         condition: service_healthy

@@ -10,8 +10,13 @@ RUN apt-get update \
         libldap2-dev \
         libzip-dev \
         gdal-bin \
+        unzip \
         zip \
     && rm -rf /var/lib/apt/lists/*
+
+# Instala DuckDB CLI para consultas GeoParquet (Overture Maps) com Spatial + HTTPFS
+RUN curl -fsSL https://install.duckdb.org | sh \
+    && ln -sf /root/.duckdb/cli/latest/duckdb /usr/local/bin/duckdb || true
 
 # Instala a extensão zip
 RUN docker-php-ext-install zip

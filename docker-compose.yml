@@ -37,7 +37,21 @@ services:
 
   queue:
     image: ccdae-app:local
-    command: sh -c "php artisan queue:work --sleep=3 --tries=2 --timeout=300 2>&1 | tee -a storage/logs/queue-worker.log"
+    command: sh -c "php artisan queue:work --queue=default --sleep=3 --tries=2 --timeout=300 2>&1 | tee -a storage/logs/queue-worker.log"
+    volumes:
+      - ./:/var/www/html
+      - ./storage:/var/www/html/storage
+      - ./docker/php.ini:/usr/local/etc/php/conf.d/docker-php.ini
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+    restart: unless-stopped
+
+  queue-iptu:
+    image: ccdae-app:local
+    command: sh -c "php artisan queue:work --queue=iptu-geo,iptu-imagery,iptu-3d --sleep=3 --tries=3 --timeout=600 2>&1 | tee -a storage/logs/queue-iptu.log"
     volumes:
       - ./:/var/www/html
       - ./storage:/var/www/html/storage
@@ -77,6 +91,18 @@ services:
     networks:
       - default
     restart: always
+
+  titiler:
+    image: ghcr.io/developmentseed/titiler:0.18.10
+    container_name: titiler-ccdae
+    environment:
+      PORT: 8080
+      TITILER_API_ROOT_PATH: /titiler
+    volumes:
+      - ./storage/app/iptu/imagery:/data/imagery:ro
+    networks:
+      - default
+    restart: unless-stopped
 
   postgres:
     image: timescale/timescaledb-ha:pg16

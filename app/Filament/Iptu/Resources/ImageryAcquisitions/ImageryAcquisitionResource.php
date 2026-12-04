@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Filament\Iptu\Resources\ImageryAcquisitions;
+
+use App\Filament\Iptu\Resources\ImageryAcquisitions\Pages\ListImageryAcquisitions;
+use App\Models\Iptu\ImageryAcquisition;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+class ImageryAcquisitionResource extends Resource
+{
+    protected static ?string $model = ImageryAcquisition::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoto;
+
+    protected static ?string $navigationLabel = 'Catálogo de Imagens';
+
+    protected static ?string $modelLabel = 'aquisição de imagem';
+
+    protected static ?string $pluralModelLabel = 'catálogo de imagens';
+
+    protected static ?string $slug = 'imagens';
+
+    protected static ?int $navigationSort = 40;
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('source.name')->label('Provedor')->searchable(),
+                TextColumn::make('sensor')->label('Sensor / Equipamento')->searchable(),
+                TextColumn::make('captured_at')->label('Captura')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('spatial_resolution_m')->label('Resolução (m)')->numeric(2),
+                TextColumn::make('cloud_cover_pct')->label('Nuvens (%)')->numeric(1),
+                TextColumn::make('license')->label('Licença')->limit(25),
+                TextColumn::make('status')->label('Status')->badge(),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListImageryAcquisitions::route('/')];
+    }
+}

@@ -1,0 +1,63 @@
+<x-filament-panels::page>
+    <x-filament::section>
+        <x-slot name="heading">Parâmetros Regionais</x-slot>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Bounding Box (minLng,minLat,maxLng,maxLat)</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input type="text" wire:model="bbox" />
+                </x-filament::input.wrapper>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Distrito</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model="distritoId">
+                        <option value="">Todos / Sem vínculo</option>
+                        @foreach ($this->distritos as $id => $nome)
+                            <option value="{{ $id }}">{{ $nome }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Provedor de Imagens</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model="imageryProvider">
+                        <option value="openaerialmap">OpenAerialMap</option>
+                        <option value="cbers4a">INPE / CBERS-4A</option>
+                        <option value="sentinel2">Copernicus Sentinel-2</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Limite por Lote</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input type="number" wire:model="batchLimit" min="1" max="5000" />
+                </x-filament::input.wrapper>
+            </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
+            <x-filament::button wire:click="importLocalOsm" icon="heroicon-o-arrow-down-tray" color="gray">
+                Consolidar OSM Local
+            </x-filament::button>
+            <x-filament::button wire:click="syncOverture" icon="heroicon-o-globe-alt" color="primary">
+                Sincronizar Overture Maps
+            </x-filament::button>
+            <x-filament::button wire:click="syncMicrosoft" icon="heroicon-o-building-office" color="info">
+                Sincronizar Microsoft Footprints
+            </x-filament::button>
+            <x-filament::button wire:click="acquireImagery" icon="heroicon-o-photo" color="warning">
+                Adquirir Imagens (Catálogo)
+            </x-filament::button>
+            <x-filament::button wire:click="reconstructBatch" icon="heroicon-o-cube" color="success">
+                Reconstruir 3D em Lote (GLB)
+            </x-filament::button>
+        </div>
+    </x-filament::section>
+
+    <x-filament::section style="margin-top: 16px;">
+        <x-slot name="heading">Histórico e Progresso dos Jobs Assíncronos</x-slot>
+        {{ $this->table }}
+    </x-filament::section>
+</x-filament-panels::page>

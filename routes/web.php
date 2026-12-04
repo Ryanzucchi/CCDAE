@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\DistritosGeojsonController;
 use App\Http\Controllers\Api\InfraestruturaGeojsonController;
 use App\Http\Controllers\Api\InfrastructureBuildingsController;
+use App\Http\Controllers\Api\Iptu\BuildingController as IptuBuildingController;
+use App\Http\Controllers\Api\Iptu\BuildingModelController as IptuBuildingModelController;
 use App\Http\Controllers\Api\TrafficTimelineController;
 use App\Http\Controllers\EnergiaController;
 use App\Http\Controllers\InternetController;
@@ -40,6 +42,13 @@ Route::get('/api/infrastructure-map/buildings', InfrastructureBuildingsControlle
 Route::get('/api/transito/timeline', TrafficTimelineController::class)->name('api.transito.timeline');
 Route::middleware('auth')->get('/api/energia/analiticos', [EnergiaController::class, 'analytics'])->name('api.energia.analiticos');
 Route::middleware('auth')->get('/api/internet/analiticos', [InternetController::class, 'analytics'])->name('api.internet.analiticos');
+
+Route::middleware('auth')->prefix('api/iptu')->name('api.iptu.')->group(function (): void {
+    Route::get('/buildings', [IptuBuildingController::class, 'index'])->name('buildings.index');
+    Route::get('/buildings/{id}', [IptuBuildingController::class, 'show'])->name('buildings.show');
+    Route::patch('/buildings/{id}', [IptuBuildingController::class, 'update'])->name('buildings.update');
+    Route::get('/models/{buildingModel}/lod/{lod}', [IptuBuildingModelController::class, 'download'])->name('models.download');
+});
 
 Route::get('/test-login', function () {
     $u = User::where('email', 'ryan@admin.com')->first();

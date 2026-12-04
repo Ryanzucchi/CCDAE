@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Controllers\Api\Iptu;
+
+use App\Http\Controllers\Controller;
+use App\Models\Iptu\Building;
+use App\Models\Iptu\BuildingValidation;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class BuildingController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $query = Building::query()
+            ->with(['property:id,cadastral_code,address,parcel_area_m2', 'model3d:id,building_id,model_code,architectural_family,current_version,lod1_path,lod2_path,lod3_path'])
+            ->when($request->filled('distrito_id'), fn ($q) => $q->where('distrito_id', (int) $request->input('distrito_id')))
+            ->when($request->filled('typology'), fn ($q) => $q->where('typology', (string) $request->input('typology')))
+            ->when($request->filled('data_origin'), fn ($q) => $q->where('data_origin', (string) $request->input('data_origin')))
+            ->when($request->filled('validation_status'), fn ($q) => $q->where('validation_status', (string) $request->input('validation_status')))
+            ->when($request->has('has_3d_model') && $request->input('has_3d_model') !== '', fn ($q) => $q->where('has_3d_model', filter_var($request->input('has_3d_model'), FILTER_VALIDATE_BOOLEAN)))
+            ->when($request->filled('q'), function ($q) use ($request): void {
+                $term = '%'.trim((string) $request->input('q')).'%';
+                $q->where(fn ($sub) => $sub->where('internal_code', 'like', $term)->orWhere('address', 'like', $term)->orWhere('neighborhood', 'like', $term));
+            })
+            ->orderByDesc('id');
+
+        return response()->json($query->paginate(min(100, max(10, (int) $request->input('per_page', 25)))));
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        $select = ['*'];
+        $query = Building::query()->with(['property', 'sources', 'matches', 'model3d.versions', 'detections', 'validations.user:id,name']);
+
+        if (DB::getDriverName() === 'pgsql') {
+            $query->select($select)->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson');
+        }
+
+        $building = $query->findOrFail($id);
+
+        return response()->json([
+            'building' => $building,
+            'activities' => $building->activities()->latest()->limit(20)->get(['id', 'description', 'event', 'properties', 'causer_id', 'created_at']),
+        ]);
+    }
+
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $building = Building::query()->findOrFail($id);
+
+        $validated = $request->validate([
+            'estimated_height_m' => ['nullable', 'numeric', 'min:1', 'max:300'],
+            'floors_count' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'typology' => ['nullable', 'string', 'max:60'],
+            'architectural_family' => ['nullable', 'string', 'max:60'],
+            'roof_shape' => ['nullable', 'string', 'max:50'],
+            'roof_material' => ['nullable', 'string', 'max:50'],
+            'validation_status' => ['nullable', 'in:pendente,detectada_automaticamente,validada,rejeitada,necessita_revisao'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'geometry' => ['nullable', 'array'],
+        ]);
+
+        $previousStatus = $building->validation_status;
+        $origins = $building->attribute_origins ?? [];
+        $changes = [];
+
+        foreach (['estimated_height_m', 'floors_count', 'typology', 'architectural_family', 'roof_shape', 'roof_material', 'validation_status'] as $field) {
+            if (array_key_exists($field, $validated) && $validated[$field] !== $building->{$field}) {
+                $changes[$field] = ['old' => $building->{$field}, 'new' => $validated[$field]];
+                $building->{$field} = $validated[$field];
+                $origins[$field === 'estimated_height_m' ? 'height' : $field] = 'manual';
+            }
+        }
+
+        if (! empty($validated['estimated_height_m'])) {
+            $building->height_origin = 'manual';
+        }
+        $building->data_origin = 'manual';
+        $building->attribute_origins = $origins;
+        $building->save();
+
+        if (! empty($validated['geometry'])) {
+            $geojson = json_encode($validated['geometry'], JSON_THROW_ON_ERROR);
+            if (DB::getDriverName() === 'pgsql') {
+                DB::update(
+                    'UPDATE iptu.buildings SET geometry = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)), footprint_area_m2 = ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)::geography), perimeter_m = ST_Perimeter(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)::geography) WHERE id = ?',
+                    [$geojson, $geojson, $geojson, $building->id]
+                );
+            } else {
+                DB::table($building->getTable())->where('id', $building->id)->update(['geometry' => $geojson]);
+            }
+            $changes['geometry'] = 'updated_manual';
+        }
+
+        BuildingValidation::create([
+            'building_id' => $building->id,
+            'user_id' => $request->user()?->id,
+            'previous_status' => $previousStatus,
+            'new_status' => $building->validation_status,
+            'validation_type' => 'manual',
+            'notes' => $validated['notes'] ?? null,
+            'changes' => $changes,
+        ]);
+
+        return response()->json(['building' => $building->fresh()]);
+    }
+}

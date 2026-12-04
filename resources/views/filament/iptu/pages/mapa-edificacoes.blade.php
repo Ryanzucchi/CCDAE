@@ -1,0 +1,109 @@
+<x-filament-panels::page>
+    @vite('resources/js/maps/iptu-buildings-map.js')
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+    <style>
+        .iptu-filters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+        .iptu-workspace-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
+        @media (min-width: 1024px) {
+            .iptu-workspace-grid { grid-template-columns: 2fr 1fr; }
+        }
+        #iptu-buildings-map { height: 70vh; min-height: 540px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.35); }
+        #iptu-three-viewer { height: 320px; width: 100%; border-radius: 10px; overflow: hidden; background: #090f1d; border: 1px solid rgba(148, 163, 184, 0.35); }
+    </style>
+
+    <x-filament::section>
+        <div class="iptu-filters-grid">
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Distrito</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-filter-distrito">
+                        <option value="">Todos os distritos</option>
+                        @foreach ($this->distritos as $id => $nome)
+                            <option value="{{ $id }}">{{ $nome }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Tipologia</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-filter-typology">
+                        <option value="">Todas</option>
+                        <option value="residencial">Residencial</option>
+                        <option value="comercial">Comercial</option>
+                        <option value="hotelaria">Hotelaria</option>
+                        <option value="institucional">Institucional</option>
+                        <option value="industrial">Industrial</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Origem dos Dados</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-filter-origin">
+                        <option value="">Todas</option>
+                        <option value="osm">OSM</option>
+                        <option value="overture">Overture Maps</option>
+                        <option value="microsoft">Microsoft ML</option>
+                        <option value="imagery">Imagem Aérea/Satélite</option>
+                        <option value="manual">Manual</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Camada de Imagem (TiTiler)</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-imagery-layer">
+                        <option value="">Somente Mapa Base</option>
+                        @foreach ($this->acquisitions as $acq)
+                            @if (! empty($acq['titiler_url']))
+                                <option value="{{ $acq['titiler_url'] }}">{{ $acq['label'] }}</option>
+                            @endif
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div style="display:flex; gap:16px; align-items:center; padding-bottom: 6px;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:14px;">
+                    <input type="checkbox" id="iptu-toggle-3d" checked>
+                    <span>Extrusão 3D</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:14px;">
+                    <input type="checkbox" id="iptu-toggle-properties" checked>
+                    <span>Lotes</span>
+                </label>
+            </div>
+        </div>
+    </x-filament::section>
+
+    <div class="iptu-workspace-grid">
+        <div>
+            <div
+                id="iptu-buildings-map"
+                data-center-lat="{{ $this->mapCenter['lat'] }}"
+                data-center-lng="{{ $this->mapCenter['lng'] }}"
+                data-zoom="13"
+                data-districts='@json($this->districtCoordinates)'
+                data-raster-tile-url="{{ config('maps.raster_tile_url') }}"
+                data-raster-dark-tile-url="{{ config('maps.raster_dark_tile_url') }}"
+                data-raster-attribution="{{ config('maps.raster_attribution') }}"
+                data-martin-url="{{ config('maps.martin.tilejson_base_url', '/tiles') }}"
+                data-terrain-enabled="{{ config('maps.terrain.enabled') ? 'true' : 'false' }}"
+                data-terrain-tile-url="{{ config('maps.terrain.terrarium_tile_url') }}"
+                data-terrain-exaggeration="{{ config('maps.terrain.exaggeration', 1.35) }}"
+            ></div>
+        </div>
+
+        <x-filament::section>
+            <x-slot name="heading">Inspeção Individual & Modelo 3D</x-slot>
+            <div id="iptu-building-detail" style="font-size:13px; color:#6b7280; margin-bottom:12px;">
+                Clique em uma edificação no mapa para visualizar atributos, proveniência e modelo GLB.
+            </div>
+            <div id="iptu-three-viewer"></div>
+        </x-filament::section>
+    </div>
+</x-filament-panels::page>

@@ -95,7 +95,7 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => env('DB_SEARCH_PATH', 'public,geo,climate,infrastructure,mobility,energy,internet'),
+            'search_path' => env('DB_SEARCH_PATH', 'public,geo,climate,infrastructure,mobility,energy,internet,iptu'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 

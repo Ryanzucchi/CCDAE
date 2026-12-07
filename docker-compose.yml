@@ -100,7 +100,7 @@ services:
       TITILER_API_ROOT_PATH: /titiler
       WEB_CONCURRENCY: 4
     volumes:
-      - ./storage/app/iptu/imagery:/data/imagery:ro
+      - ./storage/app/private/iptu/imagery:/data/imagery:ro
     networks:
       - default
     restart: unless-stopped

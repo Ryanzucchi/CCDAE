@@ -57,6 +57,9 @@
             <x-filament::button wire:click="generateBlocks" icon="heroicon-o-squares-2x2" color="primary">
                 Quadrizar Cidade (Gerar Quadras)
             </x-filament::button>
+            <x-filament::button wire:click="generateEiiSatellite" icon="heroicon-o-sparkles" color="info">
+                Gerar EII-satelite (Por Quadra)
+            </x-filament::button>
         </div>
     </x-filament::section>
 

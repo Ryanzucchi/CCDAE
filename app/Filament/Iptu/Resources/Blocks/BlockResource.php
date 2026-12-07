@@ -37,6 +37,7 @@ class BlockResource extends Resource
                 TextColumn::make('perimeter_m')->label('Perímetro (m)')->numeric(1)->sortable(),
                 TextColumn::make('buildings_count')->label('Edificações')->numeric()->sortable(),
                 TextColumn::make('built_area_m2')->label('Área Construída (m²)')->numeric(2)->sortable(),
+                TextColumn::make('eii_imagery_status')->label('EII-satelite')->badge(),
                 TextColumn::make('data_origin')->label('Origem')->badge(),
             ])
             ->filters([

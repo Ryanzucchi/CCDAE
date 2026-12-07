@@ -3,10 +3,12 @@
 namespace App\Filament\Iptu\Pages;
 
 use App\Jobs\Iptu\AcquireImagery;
+use App\Jobs\Iptu\GenerateEiiSatelliteBlockJob;
 use App\Jobs\Iptu\ImportMicrosoftFootprints;
 use App\Jobs\Iptu\ImportOvertureBuildings;
 use App\Jobs\Iptu\ReconstructBuildingsBatch;
 use App\Models\Distrito;
+use App\Models\Iptu\Block;
 use App\Models\Iptu\ReconstructionJob;
 use App\Services\Geo\BoundingBox;
 use App\Services\Iptu\BlockGeneratorService;
@@ -122,6 +124,32 @@ class OperacoesIptu extends Page implements HasTable
         $stats = $consolidation->consolidate($items, $this->distritoId);
         Notification::make()
             ->title("OSM Local consolidado: {$stats['created_buildings']} criadas, {$stats['matched_auto']} vinculadas.")
+            ->success()
+            ->send();
+    }
+
+    public function generateEiiSatellite(): void
+    {
+        $query = Block::query()->orderByDesc('buildings_count');
+        if ($this->distritoId) {
+            $query->where('distrito_id', $this->distritoId);
+        } else {
+            $query->where('eii_imagery_status', '!=', 'concluido')->limit(50);
+        }
+
+        $blocks = $query->get();
+        if ($blocks->isEmpty()) {
+            Notification::make()->title('Todas as quadras selecionadas já possuem EII-satelite.')->info()->send();
+
+            return;
+        }
+
+        foreach ($blocks as $idx => $block) {
+            GenerateEiiSatelliteBlockJob::dispatch($block->id, 0.30, $idx === $blocks->count() - 1);
+        }
+
+        Notification::make()
+            ->title("EII-satelite enfileirado para {$blocks->count()} quadra(s) na fila iptu-imagery.")
             ->success()
             ->send();
     }

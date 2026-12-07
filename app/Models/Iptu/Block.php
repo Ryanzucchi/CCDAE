@@ -24,6 +24,9 @@ class Block extends Model
         'buildings_count' => 'integer',
         'built_area_m2' => 'float',
         'streets' => 'array',
+        'eii_sources_used' => 'array',
+        'eii_resolution_m' => 'float',
+        'eii_generated_at' => 'datetime',
     ];
 
     public function getActivitylogOptions(): LogOptions

@@ -23,6 +23,13 @@
             color: #cbd5e1; background: transparent; border: none; cursor: pointer; transition: all 0.15s;
         }
         .iptu-base-btn.is-active { background: #10b981; color: #ffffff; }
+        .iptu-map-hud {
+            position: absolute; bottom: 12px; left: 12px; z-index: 10;
+            padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            background: rgba(15, 23, 42, 0.85); color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.35); backdrop-filter: blur(8px);
+        }
         .iptu-calibrate-bar {
             display: none; align-items: center; flex-wrap: wrap; gap: 10px;
             margin-top: 12px; padding: 10px 14px; border-radius: 10px;
@@ -138,7 +145,11 @@
             <div class="iptu-base-switch" role="group" aria-label="Alternar visão do mapa">
                 <button type="button" class="iptu-base-btn" data-base-mode="osm">Mapa Normal</button>
                 <button type="button" class="iptu-base-btn is-active" data-base-mode="satellite">Satélite (Superzoom)</button>
+                <span style="width:1px; background:rgba(148,163,184,0.35); margin:2px 4px;"></span>
+                <button type="button" class="iptu-base-btn" data-pitch-mode="0">2D Topo</button>
+                <button type="button" class="iptu-base-btn is-active" data-pitch-mode="45">3D Inclinado</button>
             </div>
+            <div id="iptu-map-hud" class="iptu-map-hud">Zoom: 13.0x · Inclinação: 45°</div>
             <div
                 id="iptu-buildings-map"
                 data-center-lat="{{ $this->mapCenter['lat'] }}"

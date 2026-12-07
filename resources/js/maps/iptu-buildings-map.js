@@ -33,6 +33,14 @@ function initIptuBuildingsMap() {
 
     map.addControl(new maplibregl.NavigationControl(), 'top-right');
 
+    const hudEl = document.getElementById('iptu-map-hud');
+    const updateHud = () => {
+        if (!hudEl) return;
+        hudEl.textContent = `Zoom: ${map.getZoom().toFixed(1)}x · Inclinação: ${Math.round(map.getPitch())}°`;
+    };
+    map.on('move', updateHud);
+    map.on('load', updateHud);
+
     const activeLodForZoom = (z) => (z >= 17 ? 'lod3' : z >= 15 ? 'lod2' : 'lod1');
 
     const applyFilters = () => {
@@ -86,6 +94,15 @@ function initIptuBuildingsMap() {
         }
         document.querySelectorAll('[data-base-mode]').forEach((btn) => {
             btn.addEventListener('click', () => applyBaseLayer(btn.dataset.baseMode));
+        });
+        document.querySelectorAll('[data-pitch-mode]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const pitch = Number(btn.dataset.pitchMode || 0);
+                map.easeTo({ pitch, bearing: pitch === 0 ? 0 : -12, duration: 400 });
+                document.querySelectorAll('[data-pitch-mode]').forEach((b) => {
+                    b.classList.toggle('is-active', b.dataset.pitchMode === btn.dataset.pitchMode);
+                });
+            });
         });
 
         if (container.dataset.terrainEnabled === 'true' && container.dataset.terrainTileUrl) {
@@ -256,8 +273,9 @@ function initIptuBuildingsMap() {
                     return;
                 }
                 const src = map.getSource('iptu-buildings');
-                if (src && src.setUrl) {
-                    src.setUrl(`${martinTilejsonUrl(martinBase, 'iptu_buildings')}&t=${Date.now()}`);
+                if (src && src.setTiles) {
+                    const cleanBase = martinBase.replace(/\/$/, '');
+                    src.setTiles([`${window.location.origin}${cleanBase}/iptu_buildings/{z}/{x}/{y}?t=${Date.now()}`]);
                 }
                 resetCalibration(true);
                 alert(`Offset aplicado em ${json.affected} edificações (${json.distance_m} m).`);
@@ -394,8 +412,9 @@ function initIptuBuildingsMap() {
     window.addEventListener('iptu-building-created', (event) => {
         const detail = event.detail?.[0] || event.detail || {};
         const src = map.getSource('iptu-buildings');
-        if (src && src.setUrl) {
-            src.setUrl(`${martinTilejsonUrl(martinBase, 'iptu_buildings')}&t=${Date.now()}`);
+        if (src && src.setTiles) {
+            const cleanBase = martinBase.replace(/\/$/, '');
+            src.setTiles([`${window.location.origin}${cleanBase}/iptu_buildings/{z}/{x}/{y}?t=${Date.now()}`]);
         }
         if (detail.lng && detail.lat) {
             map.flyTo({ center: [Number(detail.lng), Number(detail.lat)], zoom: 18, essential: true });

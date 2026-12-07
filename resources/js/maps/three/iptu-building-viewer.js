@@ -77,4 +77,58 @@ export class IptuBuildingViewer {
         if (this.frameId) cancelAnimationFrame(this.frameId);
         this.renderer?.dispose();
     }
+
+    renderFootprintPreview(geojson, heightM = 6) {
+        this.init();
+        if (!this.scene || !geojson || typeof window.THREE === 'undefined') return;
+        const THREE = window.THREE;
+
+        if (this.currentModel) {
+            this.scene.remove(this.currentModel);
+            this.currentModel = null;
+        }
+
+        const coords = geojson.type === 'MultiPolygon'
+            ? geojson.coordinates?.[0]?.[0]
+            : geojson.coordinates?.[0];
+        if (!Array.isArray(coords) || coords.length < 3) return;
+
+        const cx = coords.reduce((acc, p) => acc + p[0], 0) / coords.length;
+        const cz = coords.reduce((acc, p) => acc + p[1], 0) / coords.length;
+        const scaleX = 111320 * Math.cos((cz * Math.PI) / 180);
+        const scaleZ = 110540;
+
+        const shape = new THREE.Shape();
+        coords.forEach((p, idx) => {
+            const x = (p[0] - cx) * scaleX;
+            const y = -(p[1] - cz) * scaleZ;
+            if (idx === 0) shape.moveTo(x, y);
+            else shape.lineTo(x, y);
+        });
+
+        const h = Math.max(2.5, Number(heightM) || 6);
+        const geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+        geometry.rotateX(-Math.PI / 2);
+
+        const group = new THREE.Group();
+        const wallMesh = new THREE.Mesh(
+            geometry,
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.75, metalness: 0.1 })
+        );
+        const edges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(geometry),
+            new THREE.LineBasicMaterial({ color: 0xfacc15 })
+        );
+        group.add(wallMesh, edges);
+        this.currentModel = group;
+        this.scene.add(group);
+
+        const box = new THREE.Box3().setFromObject(group);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z, 8);
+        this.camera.position.set(center.x + maxDim * 1.4, center.y + maxDim * 1.1, center.z + maxDim * 1.4);
+        this.controls?.target.copy(center);
+        this.controls?.update();
+    }
 }

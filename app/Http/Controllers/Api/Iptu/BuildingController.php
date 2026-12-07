@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Iptu;
 use App\Http\Controllers\Controller;
 use App\Models\Iptu\Building;
 use App\Models\Iptu\BuildingValidation;
+use App\Services\Geo\BoundingBox;
+use App\Services\Iptu\Procedural\ProceduralBuildingGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -127,5 +129,54 @@ class BuildingController extends Controller
         ]);
 
         return response()->json(['building' => $building->fresh()]);
+    }
+
+    public function geojson(Request $request): JsonResponse
+    {
+        $bbox = BoundingBox::parse((string) $request->query('bbox', ''), 0.15);
+        $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'data_origin', 'has_3d_model'])->limit(2000);
+
+        if (DB::getDriverName() === 'pgsql') {
+            $query->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson')
+                ->whereNotNull('geometry')
+                ->whereRaw('geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
+        } else {
+            $query->addSelect('geometry as geometry_geojson')->whereNotNull('geometry');
+        }
+
+        $features = [];
+        foreach ($query->get() as $row) {
+            $geom = is_string($row->geometry_geojson) ? json_decode($row->geometry_geojson, true) : $row->geometry_geojson;
+            if (! $geom) {
+                continue;
+            }
+            $features[] = [
+                'type' => 'Feature',
+                'id' => $row->id,
+                'geometry' => $geom,
+                'properties' => [
+                    'id' => $row->id,
+                    'internal_code' => $row->internal_code,
+                    'typology' => $row->typology,
+                    'estimated_height_m' => (float) ($row->estimated_height_m ?? 6),
+                    'floors_count' => $row->floors_count,
+                    'data_origin' => $row->data_origin,
+                    'has_3d_model' => (bool) $row->has_3d_model,
+                ],
+            ];
+        }
+
+        return response()->json(['type' => 'FeatureCollection', 'features' => $features]);
+    }
+
+    public function reconstruct(Request $request, int $id, ProceduralBuildingGenerator $generator): JsonResponse
+    {
+        $building = Building::query()->findOrFail($id);
+        $model = $generator->generate($building, $request->user()?->id);
+
+        return response()->json([
+            'building' => $building->fresh(),
+            'model3d' => $model->fresh(),
+        ]);
     }
 }

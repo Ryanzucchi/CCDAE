@@ -15,6 +15,7 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ViewField;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
@@ -169,6 +170,10 @@ class MapaEdificacoes extends Page
                         ->drawText(false)
                         ->editPolygon(true)
                         ->deleteLayer(true),
+                    ViewField::make('modal_buildings_injector')
+                        ->view('filament.iptu.views.modal-buildings-injector')
+                        ->hiddenLabel()
+                        ->columnSpanFull(),
                 ])
                 ->action(function (array $data, ProceduralBuildingGenerator $generator): void {
                     $geometry = $data['geojson'];

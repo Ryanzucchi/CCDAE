@@ -25,6 +25,7 @@ function initIptuBuildingsMap() {
         ),
         center,
         zoom,
+        maxZoom: 22,
         pitch: 45,
         bearing: -12,
         antialias: true,
@@ -50,7 +51,33 @@ function initIptuBuildingsMap() {
         });
     };
 
+    const applyBaseLayer = (mode) => {
+        if (map.getLayer('iptu-satellite-base')) map.removeLayer('iptu-satellite-base');
+        if (map.getSource('iptu-satellite-base')) map.removeSource('iptu-satellite-base');
+        if (mode !== 'satellite') return;
+
+        map.addSource('iptu-satellite-base', {
+            type: 'raster',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}'],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: 'Esri World Imagery',
+        });
+        const beforeLayer = map.getLayer('iptu-cog-raster') ? 'iptu-cog-raster' : 'iptu-distritos-outline';
+        map.addLayer({
+            id: 'iptu-satellite-base',
+            type: 'raster',
+            source: 'iptu-satellite-base',
+        }, beforeLayer);
+    };
+
     map.on('load', () => {
+        const baseSelect = document.getElementById('iptu-base-layer');
+        if (baseSelect) {
+            applyBaseLayer(baseSelect.value);
+            baseSelect.addEventListener('change', (e) => applyBaseLayer(e.target.value));
+        }
+
         if (container.dataset.terrainEnabled === 'true' && container.dataset.terrainTileUrl) {
             map.addSource('iptu-terrain-dem', {
                 type: 'raster-dem',
@@ -155,7 +182,7 @@ function initIptuBuildingsMap() {
         ['iptu-buildings-fill', 'iptu-buildings-3d'].forEach((layerId) => {
             map.on('click', layerId, async (event) => {
                 const feature = event.features?.[0];
-                const id = feature?.properties?.id;
+                const id = feature?.id ?? feature?.properties?.id;
                 if (!id) return;
 
                 const detailEl = document.getElementById('iptu-building-detail');
@@ -193,24 +220,46 @@ function initIptuBuildingsMap() {
                         `)
                         .addTo(map);
 
-                    detailEl.innerHTML = `
-                        <div class="space-y-1 text-xs">
-                            <div><strong>Código:</strong> ${b.internal_code}</div>
-                            <div><strong>Localização:</strong> ${localText}</div>
-                            <div><strong>Coordenadas:</strong> ${latText}, ${lngText}</div>
-                            <div><strong>Tipologia:</strong> ${b.typology ?? 'N/I'} (${b.architectural_family ?? '-'})</div>
-                            <div><strong>Área / Altura:</strong> ${b.footprint_area_m2 ?? '-'} m² · ${b.estimated_height_m ?? '-'} m (${b.floors_count ?? '-'} pav.)</div>
-                            <div><strong>Origem / Confiança:</strong> ${b.data_origin} (${b.confidence ?? '-'})</div>
-                            <div><strong>Validação:</strong> ${b.validation_status}</div>
-                            <div style="padding-top:6px;">
-                                <a href="/iptu/edificacoes/${b.id}/edit" style="color:#10b981; font-weight:600; text-decoration:underline;">Editar / Corrigir Casa →</a>
+                    const renderDetailPanel = (building, model3d) => {
+                        detailEl.innerHTML = `
+                            <div class="space-y-1 text-xs">
+                                <div><strong>Código:</strong> ${building.internal_code}</div>
+                                <div><strong>Localização:</strong> ${localText}</div>
+                                <div><strong>Coordenadas:</strong> ${latText}, ${lngText}</div>
+                                <div><strong>Tipologia:</strong> ${building.typology ?? 'N/I'} (${building.architectural_family ?? '-'})</div>
+                                <div><strong>Área / Altura:</strong> ${building.footprint_area_m2 ?? '-'} m² · ${building.estimated_height_m ?? '-'} m (${building.floors_count ?? '-'} pav.)</div>
+                                <div><strong>Origem / Confiança:</strong> ${building.data_origin} (${building.confidence ?? '-'})</div>
+                                <div><strong>Validação:</strong> ${building.validation_status}</div>
+                                <div style="display:flex; gap:10px; align-items:center; padding-top:8px;">
+                                    <a href="/iptu/edificacoes/${building.id}/edit" style="color:#10b981; font-weight:600; text-decoration:underline;">Editar / Corrigir Casa →</a>
+                                    ${!model3d?.id ? `<button type="button" id="iptu-generate-glb-btn" style="padding:4px 10px; border-radius:6px; background:#0ea5e9; color:#fff; font-weight:600; cursor:pointer;">Gerar GLB 3D</button>` : ''}
+                                </div>
                             </div>
-                        </div>
-                    `;
+                        `;
+
+                        document.getElementById('iptu-generate-glb-btn')?.addEventListener('click', async (btnEv) => {
+                            btnEv.target.disabled = true;
+                            btnEv.target.textContent = 'Gerando...';
+                            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                            const genRes = await fetch(`/api/iptu/buildings/${building.id}/reconstruct`, {
+                                method: 'POST',
+                                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+                            });
+                            const genData = await genRes.json();
+                            if (genData.model3d?.id) {
+                                renderDetailPanel(genData.building, genData.model3d);
+                                viewer.loadGlb(`/api/iptu/models/${genData.model3d.id}/lod/${activeLodForZoom(map.getZoom())}`);
+                            }
+                        });
+                    };
+
+                    renderDetailPanel(b, b.model3d);
 
                     if (b.model3d?.id) {
                         const lod = activeLodForZoom(map.getZoom());
                         viewer.loadGlb(`/api/iptu/models/${b.model3d.id}/lod/${lod}`);
+                    } else if (b.geometry_geojson) {
+                        viewer.renderFootprintPreview(b.geometry_geojson, b.estimated_height_m);
                     }
                 } catch (err) {
                     console.error(err);

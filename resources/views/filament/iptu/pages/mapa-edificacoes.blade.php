@@ -55,6 +55,15 @@
                 </x-filament::input.wrapper>
             </div>
             <div>
+                <label class="mb-1 block text-xs font-medium text-gray-500">Visão Base (Superzoom)</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-base-layer">
+                        <option value="osm">Mapa Base (OSM)</option>
+                        <option value="satellite" selected>Satélite Alta Resolução</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div>
                 <label class="mb-1 block text-xs font-medium text-gray-500">Camada de Imagem (TiTiler)</label>
                 <x-filament::input.wrapper>
                     <x-filament::input.select id="iptu-imagery-layer">

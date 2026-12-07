@@ -242,8 +242,16 @@ function initIptuBuildingsMap() {
             calibrateMarkers.forEach((m) => m.remove());
             calibrateMarkers = [];
             map.getSource('iptu-calibrate-vector')?.setData({ type: 'FeatureCollection', features: [] });
-            if (btnCalBbox) { btnCalBbox.disabled = true; btnCalBbox.style.opacity = '0.5'; }
-            if (btnCalAll) { btnCalAll.disabled = true; btnCalAll.style.opacity = '0.5'; }
+            if (btnCalBbox) {
+                btnCalBbox.disabled = true;
+                btnCalBbox.style.opacity = '0.5';
+                btnCalBbox.style.pointerEvents = 'none';
+            }
+            if (btnCalAll) {
+                btnCalAll.disabled = true;
+                btnCalAll.style.opacity = '0.5';
+                btnCalAll.style.pointerEvents = 'none';
+            }
             if (calStatus) calStatus.textContent = 'Passo 1: Clique no canto de um polígono desenhado.';
             if (closeBar) {
                 calibrateMode = false;
@@ -321,8 +329,18 @@ function initIptuBuildingsMap() {
                 const dLat = calibrateEnd.lat - calibrateStart.lat;
                 const distM = Math.hypot(dLng * 111320 * Math.cos((calibrateStart.lat * Math.PI) / 180), dLat * 110540).toFixed(2);
                 if (calStatus) calStatus.textContent = `Erro medido: ${distM} m (Δlng ${dLng.toFixed(6)}, Δlat ${dLat.toFixed(6)}). Escolha onde aplicar:`;
-                if (btnCalBbox) { btnCalBbox.disabled = false; btnCalBbox.style.opacity = '1'; }
-                if (btnCalAll) { btnCalAll.disabled = false; btnCalAll.style.opacity = '1'; }
+                if (btnCalBbox) {
+                    btnCalBbox.disabled = false;
+                    btnCalBbox.classList.remove('fi-disabled', 'pointer-events-none');
+                    btnCalBbox.style.opacity = '1';
+                    btnCalBbox.style.pointerEvents = 'auto';
+                }
+                if (btnCalAll) {
+                    btnCalAll.disabled = false;
+                    btnCalAll.classList.remove('fi-disabled', 'pointer-events-none');
+                    btnCalAll.style.opacity = '1';
+                    btnCalAll.style.pointerEvents = 'auto';
+                }
             }
         });
 

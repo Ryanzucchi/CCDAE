@@ -148,10 +148,10 @@
                         <option value="osm">Somente OSM</option>
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
-                <x-filament::button type="button" id="iptu-calibrate-apply-bbox" disabled color="info" size="sm" style="opacity:0.5;">
+                <x-filament::button type="button" id="iptu-calibrate-apply-bbox" color="info" size="sm" style="opacity:0.5;">
                     Aplicar na Área Visível
                 </x-filament::button>
-                <x-filament::button type="button" id="iptu-calibrate-apply-all" disabled color="success" size="sm" style="opacity:0.5;">
+                <x-filament::button type="button" id="iptu-calibrate-apply-all" color="success" size="sm" style="opacity:0.5;">
                     Aplicar em Toda a Cidade
                 </x-filament::button>
                 <x-filament::button type="button" id="iptu-calibrate-cancel" color="gray" size="sm">

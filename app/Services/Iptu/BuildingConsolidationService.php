@@ -245,6 +245,18 @@ class BuildingConsolidationService
                     WHERE s.provider = ? AND s.building_id IS NULL AND b.external_source_id = s.source_id AND b.data_origin = ?
                 SQL, [$provider, $provider]);
 
+                // 5. Preencher distrito_id e neighborhood automaticamente via interseção com geo.distritos
+                DB::update(<<<'SQL'
+                    UPDATE iptu.buildings b
+                    SET distrito_id = d.id,
+                        neighborhood = COALESCE(NULLIF(b.neighborhood, ''), d.nome)
+                    FROM geo.distritos d
+                    WHERE b.geometry IS NOT NULL
+                      AND d.geom IS NOT NULL
+                      AND (b.distrito_id IS NULL OR b.neighborhood IS NULL)
+                      AND ST_Intersects(d.geom, ST_Centroid(b.geometry))
+                SQL);
+
                 $newCount = (int) (DB::selectOne('SELECT count(*) AS c FROM iptu.buildings WHERE data_origin = ?', [$provider])->c ?? 0);
 
                 return [
@@ -300,6 +312,19 @@ class BuildingConsolidationService
         ]);
 
         $this->persistGeometry($building->getTable(), 'geometry', $building->id, $geojson, $isPgsql);
+
+        if ($isPgsql && ($building->distrito_id === null || $building->neighborhood === null)) {
+            $dist = DB::selectOne(
+                'SELECT d.id, d.nome FROM geo.distritos d, iptu.buildings b WHERE b.id = ? AND d.geom IS NOT NULL AND b.geometry IS NOT NULL AND ST_Intersects(d.geom, ST_Centroid(b.geometry)) LIMIT 1',
+                [$building->id]
+            );
+            if ($dist) {
+                $building->update([
+                    'distrito_id' => $building->distrito_id ?? $dist->id,
+                    'neighborhood' => $building->neighborhood ?? $dist->nome,
+                ]);
+            }
+        }
 
         return $building;
     }

@@ -1,6 +1,13 @@
 <x-filament-panels::page>
     @vite('resources/js/maps/infrastructure-map.js')
 
+    <x-tech-debug-badge :items="[
+        ['engine' => 'js', 'label' => 'Mapa: MapLibre GL + Three.js'],
+        ['engine' => 'rust', 'label' => 'Tiles MVT: Martin (Rust) · postes/cabeamentos/antenas'],
+        ['engine' => 'db', 'label' => 'Dados: PostgreSQL/PostGIS'],
+        ['engine' => 'php', 'label' => 'API: PHP '.PHP_VERSION.' / Laravel '.app()->version()],
+    ]" />
+
     <!-- Carregar Three.js e OrbitControls para a visualização 3D -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>

@@ -64,8 +64,8 @@ class OperacoesIptu extends Page implements HasTable
     public function acquireImagery(): void
     {
         $bbox = BoundingBox::parse($this->bbox, 2.0);
-        AcquireImagery::dispatch($this->imageryProvider, $bbox);
-        Notification::make()->title("Aquisição de imagens ({$this->imageryProvider}) enfileirada (iptu-imagery).")->success()->send();
+        AcquireImagery::dispatch($this->imageryProvider, $bbox, ['auto_download' => true]);
+        Notification::make()->title("Aquisição de imagens ({$this->imageryProvider}) enfileirada com salvamento local automático (iptu-imagery).")->success()->send();
     }
 
     public function reconstructBatch(): void

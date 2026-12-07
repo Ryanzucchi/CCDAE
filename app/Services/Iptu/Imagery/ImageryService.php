@@ -2,6 +2,7 @@
 
 namespace App\Services\Iptu\Imagery;
 
+use App\Jobs\Iptu\ProcessImagery;
 use App\Models\Iptu\ImageryAcquisition;
 use App\Models\Iptu\ImageryAsset;
 use App\Models\Iptu\ImagerySource;
@@ -84,6 +85,8 @@ class ImageryService
 
             if (! empty($options['source_path']) && is_file($options['source_path'])) {
                 $this->registerOriginalFile($acquisition, $options['source_path']);
+            } elseif ($acquisition->wasRecentlyCreated && ! empty($item['download_url']) && ! empty($options['auto_download'])) {
+                ProcessImagery::dispatch($acquisition->id, $bbox, true);
             }
 
             $acquisitions[] = $acquisition;
@@ -116,16 +119,22 @@ class ImageryService
 
     /**
      * Gera versão Cloud Optimized GeoTIFF (COG) com recorte opcional, compressão DEFLATE e pirâmides.
+     * Suporta arquivo local original ou streaming remoto via GDAL /vsicurl/.
      */
-    public function processToCog(ImageryAcquisition $acquisition, ?array $clipBbox = null): ImageryAsset
+    public function processToCog(ImageryAcquisition $acquisition, ?array $clipBbox = null, bool $replaceOlder = true): ImageryAsset
     {
         $original = $acquisition->assets()->where('role', 'original')->first();
-        if (! $original) {
-            throw new RuntimeException("Aquisição #{$acquisition->id} não possui arquivo original registrado.");
+        $downloadUrl = data_get($acquisition->metadata, 'download_url');
+        $disk = $original?->storage_disk ?: (string) config('data_sources.iptu.imagery.disk', 'local');
+
+        if ($original) {
+            $srcPath = Storage::disk($disk)->path($original->file_path);
+        } elseif ($downloadUrl) {
+            $srcPath = '/vsicurl/'.$downloadUrl;
+        } else {
+            throw new RuntimeException("Aquisição #{$acquisition->id} não possui arquivo original nem URL remota.");
         }
 
-        $disk = $original->storage_disk;
-        $srcPath = Storage::disk($disk)->path($original->file_path);
         $basePath = trim((string) config('data_sources.iptu.imagery.base_path', 'iptu/imagery'), '/');
         $cogRelative = "{$basePath}/acq-{$acquisition->id}/cog_processed.tif";
         $cogFullPath = Storage::disk($disk)->path($cogRelative);
@@ -136,12 +145,12 @@ class ImageryService
 
         $cmd = ['gdal_translate', '-of', 'COG', '-co', 'COMPRESS=DEFLATE', '-co', 'OVERVIEWS=IGNORE_EXISTING'];
         if ($clipBbox && count($clipBbox) === 4) {
-            $cmd = array_merge($cmd, ['-projwin', (string) $clipBbox[0], (string) $clipBbox[3], (string) $clipBbox[2], (string) $clipBbox[1]]);
+            $cmd = array_merge($cmd, ['-projwin', (string) $clipBbox[0], (string) $clipBbox[3], (string) $clipBbox[2], (string) $clipBbox[1], '-projwin_srs', 'EPSG:4326']);
         }
         $cmd[] = $srcPath;
         $cmd[] = $cogFullPath;
 
-        $result = Process::timeout(300)->run($cmd);
+        $result = Process::timeout(600)->run($cmd);
         if (! $result->successful()) {
             $acquisition->update(['status' => 'erro']);
             throw new RuntimeException('Falha ao converter para COG via GDAL: '.$result->errorOutput());
@@ -149,7 +158,8 @@ class ImageryService
 
         $titilerBase = rtrim((string) config('data_sources.iptu.imagery.titiler_url', '/titiler'), '/');
         $titilerContainerPath = '/data/imagery/acq-'.$acquisition->id.'/cog_processed.tif';
-        $titilerUrl = "{$titilerBase}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=".urlencode($titilerContainerPath);
+        $extra = strtolower((string) $acquisition->sensor) === 'uav' ? '&rescale=0,170&colormap_name=viridis' : '';
+        $titilerUrl = "{$titilerBase}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=".urlencode($titilerContainerPath).$extra;
 
         $asset = ImageryAsset::query()->updateOrCreate(
             ['imagery_acquisition_id' => $acquisition->id, 'role' => 'cog'],
@@ -165,6 +175,19 @@ class ImageryService
         );
 
         $acquisition->update(['status' => 'concluido']);
+
+        if ($replaceOlder) {
+            $olderAssets = ImageryAsset::query()
+                ->where('role', 'cog')
+                ->where('imagery_acquisition_id', '!=', $acquisition->id)
+                ->whereHas('acquisition', fn ($q) => $q->where('imagery_source_id', $acquisition->imagery_source_id)->where('sensor', $acquisition->sensor))
+                ->get();
+
+            foreach ($olderAssets as $old) {
+                Storage::disk($old->storage_disk)->delete($old->file_path);
+                $old->delete();
+            }
+        }
 
         return $asset;
     }

@@ -18,6 +18,7 @@ class ProcessImagery implements ShouldQueue
     public function __construct(
         public readonly int $acquisitionId,
         public readonly ?array $clipBbox = null,
+        public readonly bool $replaceOlder = true,
     ) {
         $this->onQueue('iptu-imagery');
     }
@@ -25,6 +26,6 @@ class ProcessImagery implements ShouldQueue
     public function handle(ImageryService $imagery): void
     {
         $acquisition = ImageryAcquisition::query()->findOrFail($this->acquisitionId);
-        $imagery->processToCog($acquisition, $this->clipBbox);
+        $imagery->processToCog($acquisition, $this->clipBbox, $this->replaceOlder);
     }
 }

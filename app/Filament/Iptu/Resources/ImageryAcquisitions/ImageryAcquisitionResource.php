@@ -3,9 +3,11 @@
 namespace App\Filament\Iptu\Resources\ImageryAcquisitions;
 
 use App\Filament\Iptu\Resources\ImageryAcquisitions\Pages\ListImageryAcquisitions;
+use App\Jobs\Iptu\ProcessImagery;
 use App\Models\Iptu\ImageryAcquisition;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -55,6 +57,14 @@ class ImageryAcquisitionResource extends Resource
                     ->icon('heroicon-o-map')
                     ->color('success')
                     ->url(fn (ImageryAcquisition $record): string => url('/iptu/mapa-edificacoes?imagery_id='.$record->id)),
+                Action::make('save_local_cog')
+                    ->label('Salvar COG Local')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('warning')
+                    ->action(function (ImageryAcquisition $record): void {
+                        ProcessImagery::dispatch($record->id, is_array($record->bbox) ? $record->bbox : null, true);
+                        Notification::make()->title("Download/COG local da imagem #{$record->id} enfileirado (iptu-imagery).")->success()->send();
+                    }),
             ]);
     }
 

@@ -24,8 +24,9 @@
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model="imageryProvider">
                         <option value="openaerialmap">OpenAerialMap</option>
-                        <option value="cbers4a">INPE / CBERS-4A</option>
+                        <option value="cbers4a">INPE / CBERS-4</option>
                         <option value="sentinel2">Copernicus Sentinel-2</option>
+                        <option value="municipal_ortho">Ortofotos Municipais / Estaduais</option>
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </div>

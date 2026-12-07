@@ -5,12 +5,17 @@ namespace App\Filament\Iptu\Resources\ImageryAcquisitions;
 use App\Filament\Iptu\Resources\ImageryAcquisitions\Pages\ListImageryAcquisitions;
 use App\Jobs\Iptu\ProcessImagery;
 use App\Models\Iptu\ImageryAcquisition;
+use App\Services\Geo\BoundingBox;
+use App\Services\Iptu\Imagery\ImageryService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
 class ImageryAcquisitionResource extends Resource
@@ -41,6 +46,43 @@ class ImageryAcquisitionResource extends Resource
                 TextColumn::make('cloud_cover_pct')->label('Nuvens (%)')->numeric(1),
                 TextColumn::make('license')->label('Licença')->limit(25),
                 TextColumn::make('status')->label('Status')->badge(),
+            ])
+            ->filters([
+                SelectFilter::make('imagery_source_id')->label('Provedor')->relationship('source', 'name'),
+                SelectFilter::make('status')->label('Status')->options([
+                    'catalogada' => 'Catalogada',
+                    'concluido' => 'COG Local Salvo',
+                    'erro' => 'Erro',
+                ]),
+            ])
+            ->headerActions([
+                Action::make('import_ortho')
+                    ->label('Importar Ortofoto Municipal/Estadual')
+                    ->icon('heroicon-o-cloud-arrow-up')
+                    ->color('primary')
+                    ->schema([
+                        TextInput::make('sensor')->label('Órgão / Sensor')->default('Ortofoto Municipal/Estadual')->required(),
+                        TextInput::make('bbox')->label('Bounding Box (minLng,minLat,maxLng,maxLat)')->default('-57.76,-16.15,-57.61,-15.99')->required(),
+                        TextInput::make('resolution')->label('Resolução (m/px)')->numeric()->default(0.20),
+                        TextInput::make('source_url')->label('URL GeoTIFF/COG Pública (opcional)')->url(),
+                        FileUpload::make('uploaded_file')->label('Ou enviar GeoTIFF (.tif)')->disk('local')->directory('iptu/orthophotos')->acceptedFileTypes(['image/tiff', 'application/octet-stream']),
+                    ])
+                    ->action(function (array $data, ImageryService $imagery): void {
+                        $bbox = BoundingBox::parse((string) $data['bbox'], 2.0);
+                        $sourcePath = ! empty($data['uploaded_file'])
+                            ? storage_path('app/private/'.$data['uploaded_file'])
+                            : null;
+
+                        $acquired = $imagery->acquire('municipal_ortho', $bbox, [
+                            'sensor' => $data['sensor'],
+                            'resolution' => $data['resolution'] ?? 0.20,
+                            'source_path' => $sourcePath,
+                            'source_url' => $data['source_url'] ?? null,
+                            'auto_download' => true,
+                        ]);
+
+                        Notification::make()->title(count($acquired).' ortofoto(s) importada(s) e enfileirada(s) para COG!')->success()->send();
+                    }),
             ])
             ->recordActions([
                 Action::make('preview')

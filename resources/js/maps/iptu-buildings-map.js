@@ -36,7 +36,12 @@ function initIptuBuildingsMap() {
     const hudEl = document.getElementById('iptu-map-hud');
     const updateHud = () => {
         if (!hudEl) return;
-        hudEl.textContent = `Zoom: ${map.getZoom().toFixed(1)}x · Inclinação: ${Math.round(map.getPitch())}°`;
+        const baseMode = document.getElementById('iptu-base-layer')?.value === 'satellite'
+            ? 'Satélite: Esri World Imagery (~1,2 m/px)'
+            : 'Base: OpenStreetMap';
+        const imgOpt = document.getElementById('iptu-imagery-layer')?.selectedOptions?.[0];
+        const imgText = imgOpt && imgOpt.value ? ` | + ${imgOpt.dataset.meta || imgOpt.textContent}` : '';
+        hudEl.textContent = `Zoom: ${map.getZoom().toFixed(1)}x · Inclinação: ${Math.round(map.getPitch())}° · ${baseMode}${imgText}`;
     };
     map.on('move', updateHud);
     map.on('load', updateHud);
@@ -69,7 +74,10 @@ function initIptuBuildingsMap() {
             btn.classList.toggle('is-active', btn.dataset.baseMode === mode);
         });
 
-        if (mode !== 'satellite') return;
+        if (mode !== 'satellite') {
+            updateHud();
+            return;
+        }
 
         map.addSource('iptu-satellite-base', {
             type: 'raster',
@@ -86,6 +94,7 @@ function initIptuBuildingsMap() {
             type: 'raster',
             source: 'iptu-satellite-base',
         }, beforeLayer);
+        updateHud();
     };
 
     map.on('load', () => {
@@ -449,7 +458,10 @@ function initIptuBuildingsMap() {
         const url = selectEl?.value;
         if (map.getLayer('iptu-cog-raster')) map.removeLayer('iptu-cog-raster');
         if (map.getSource('iptu-cog-raster')) map.removeSource('iptu-cog-raster');
-        if (!url) return;
+        if (!url) {
+            updateHud();
+            return;
+        }
 
         const selectedOption = selectEl.selectedOptions?.[0];
         let bbox = null;
@@ -480,6 +492,7 @@ function initIptuBuildingsMap() {
         if (bbox) {
             map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 40, duration: 900 });
         }
+        updateHud();
     };
 
     const imagerySelect = document.getElementById('iptu-imagery-layer');

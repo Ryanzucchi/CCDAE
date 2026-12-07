@@ -115,6 +115,7 @@
                                 value="{{ $acq['titiler_url'] }}"
                                 data-acq-id="{{ $acq['id'] }}"
                                 data-bbox='@json($acq['bbox'])'
+                                data-meta="{{ $acq['meta'] ?? $acq['label'] }}"
                                 @selected((string) request('imagery_id') === (string) $acq['id'])
                             >{{ $acq['label'] }}</option>
                         @endforeach

@@ -337,6 +337,13 @@ class MapaEdificacoes extends Page
                     'label' => '#'.$a->id.' '.($a->source?->name ?? 'Imagem').' ('.($a->sensor ?? '-').')',
                     'titiler_url' => $url,
                     'bbox' => $a->bbox,
+                    'meta' => trim(implode(' · ', array_filter([
+                        $a->source?->name,
+                        $a->sensor,
+                        $a->spatial_resolution_m ? number_format((float) $a->spatial_resolution_m, 3, ',', '.').' m/px' : null,
+                        $a->captured_at?->format('d/m/Y'),
+                        $cogAsset ? 'COG Local' : 'COG Remoto',
+                    ]))),
                 ];
             })
             ->filter(fn ($item) => ! empty($item['titiler_url']))

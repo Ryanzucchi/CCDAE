@@ -2,6 +2,7 @@
 
 namespace App\Services\Health;
 
+use App\Services\Native\NativeEnginesService;
 use App\Services\Traffic\TomTomTrafficProvider;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -246,6 +247,7 @@ class SystemHealthService
             'traffic_provider_status' => $trafficProviderStatusText,
             'worker_logs' => $workerLogs,
             'queue_driver' => config('queue.default'),
+            'native_engines' => app(NativeEnginesService::class)->diagnostics(),
             'bottlenecks' => $bottlenecks,
         ];
     }

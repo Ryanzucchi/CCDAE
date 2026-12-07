@@ -2,6 +2,8 @@
 
 namespace App\Services\Iptu\Procedural;
 
+use App\Services\Native\NativeEnginesService;
+
 /**
  * Escritor binário glTF 2.0 (.glb) determinístico para modelos Low Poly de edificações.
  */
@@ -15,6 +17,16 @@ class GltfBinaryWriter
      */
     public function buildGlb(array $meshes): array
     {
+        if (app()->bound(NativeEnginesService::class)) {
+            $rust = app(NativeEnginesService::class)->buildGlbViaRust($meshes);
+            if ($rust !== null) {
+                return [
+                    'binary' => $rust['binary'],
+                    'polygon_count' => $rust['polygon_count'],
+                ];
+            }
+        }
+
         $bin = '';
         $bufferViews = [];
         $accessors = [];

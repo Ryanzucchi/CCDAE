@@ -11,6 +11,7 @@ use App\Models\Iptu\ReconstructionJob;
 use App\Services\Geo\BoundingBox;
 use App\Services\Iptu\BlockGeneratorService;
 use App\Services\Iptu\BuildingConsolidationService;
+use App\Services\Native\NativeEnginesService;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -46,6 +47,11 @@ class OperacoesIptu extends Page implements HasTable
     public function getDistritosProperty(): array
     {
         return Distrito::query()->orderBy('nome')->pluck('nome', 'id')->all();
+    }
+
+    public function getNativeEnginesProperty(NativeEnginesService $native): array
+    {
+        return $native->diagnostics();
     }
 
     public function syncOverture(): void

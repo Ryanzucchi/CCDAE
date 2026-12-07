@@ -296,6 +296,38 @@
             </div>
         </div>
 
+        <!-- MOTORES NATIVOS (RUST & GO) & STACK -->
+        @php($native = $stats['native_engines'] ?? [])
+        <x-filament::section>
+            <x-slot name="heading">Stack & Motores Nativos (Rust & Go)</x-slot>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 0.5rem;">
+                <div style="padding: 0.85rem; border-radius: 0.5rem; border: 1px solid rgba(148,163,184,0.3);">
+                    <div style="font-size: 0.75rem; color: #6b7280;">PHP / Laravel</div>
+                    <div style="font-size: 1rem; font-weight: 700;">PHP {{ PHP_VERSION }} · Laravel {{ app()->version() }}</div>
+                </div>
+                <div style="padding: 0.85rem; border-radius: 0.5rem; border: 1px solid rgba(148,163,184,0.3);">
+                    <div style="font-size: 0.75rem; color: #6b7280;">Laravel for Rust (Alta RAM / 3D GLB)</div>
+                    <div style="font-size: 1rem; font-weight: 700; color: {{ !empty($native['rust']['available']) ? '#059669' : '#dc2626' }};">
+                        {{ !empty($native['rust']['available']) ? ($native['rust']['name'] ?? 'laravel-rust').' v'.($native['rust']['version'] ?? '0.2.0') : 'Indisponível' }}
+                    </div>
+                </div>
+                <div style="padding: 0.85rem; border-radius: 0.5rem; border: 1px solid rgba(148,163,184,0.3);">
+                    <div style="font-size: 0.75rem; color: #6b7280;">Laravel for Go (Baixa RAM / Concorrência)</div>
+                    <div style="font-size: 1rem; font-weight: 700; color: {{ !empty($native['go']['available']) ? '#0284c7' : '#dc2626' }};">
+                        {{ !empty($native['go']['available']) ? ($native['go']['name'] ?? 'laravel-go').' · '.($native['go']['go_version'] ?? 'go').' ('.($native['go']['alloc_kb'] ?? 0).' KB)' : 'Indisponível' }}
+                    </div>
+                </div>
+                <div style="padding: 0.85rem; border-radius: 0.5rem; border: 1px solid rgba(148,163,184,0.3);">
+                    <div style="font-size: 0.75rem; color: #6b7280;">Probes Paralelos (Go)</div>
+                    <div style="font-size: 0.85rem; font-weight: 600;">
+                        @foreach ($native['probes'] ?? [] as $probe)
+                            <div>{{ $probe['name'] }}: {{ $probe['online'] ? 'Online ('.number_format($probe['latency_ms'], 1).' ms)' : 'Offline' }}</div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </x-filament::section>
+
         <!-- TERMINAL / EVENTOS -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
             <x-filament::section>

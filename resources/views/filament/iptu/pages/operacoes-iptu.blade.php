@@ -58,6 +58,18 @@
                 Quadrizar Cidade (Gerar Quadras)
             </x-filament::button>
         </div>
+
+        @php($native = $this->nativeEngines)
+        <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.25); font-size:12px;">
+            <span>
+                <strong>Laravel for Rust (Alta RAM / 3D GLB):</strong>
+                {{ !empty($native['rust']['available']) ? ($native['rust']['name'] ?? 'laravel-rust').' v'.($native['rust']['version'] ?? '0.2.0') : 'Fallback PHP' }}
+            </span>
+            <span>
+                <strong>Laravel for Go (Baixa RAM / Concorrência):</strong>
+                {{ !empty($native['go']['available']) ? ($native['go']['name'] ?? 'laravel-go').' '.($native['go']['go_version'] ?? '').' · '.($native['go']['alloc_kb'] ?? 0).' KB RAM' : 'Fallback PHP' }}
+            </span>
+        </div>
     </x-filament::section>
 
     <x-filament::section style="margin-top: 16px;">

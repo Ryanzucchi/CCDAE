@@ -105,6 +105,34 @@ services:
       - default
     restart: unless-stopped
 
+  laravel-go:
+    image: ccdae-app:local
+    container_name: laravel-go-ccdae
+    working_dir: /var/www/html/services/laravel-go
+    command: /var/www/html/native/bin/laravel-go-server serve --host 0.0.0.0 --port 8091
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+    restart: unless-stopped
+
+  laravel-rust:
+    image: ccdae-app:local
+    container_name: laravel-rust-ccdae
+    working_dir: /var/www/html/services/laravel-rust
+    command: /var/www/html/native/bin/laravel-rust-server serve --host 0.0.0.0 --port 8092
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+    restart: unless-stopped
+
   postgres:
     image: timescale/timescaledb-ha:pg16
     container_name: postgres-ccdae

@@ -22,3 +22,10 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Native compiled artifacts & sidecar envs
+/native/bin/
+/native/rust/*/target/
+/services/*/.env
+/services/*/target/
+/services/*/node_modules/

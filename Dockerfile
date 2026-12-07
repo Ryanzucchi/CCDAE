@@ -1,4 +1,7 @@
-FROM php:8.3-fpm
+FROM php:8.4-fpm
+
+COPY --from=golang:1.24-bookworm /usr/local/go /usr/local/go
+ENV PATH="/usr/local/go/bin:${PATH}"
 
 #Prepara nodejs
 RUN curl -sL https://deb.nodesource.com/setup_current.x | bash -

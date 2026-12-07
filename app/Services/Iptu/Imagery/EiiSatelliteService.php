@@ -48,6 +48,7 @@ class EiiSatelliteService
             ->with(['source:id,code,name', 'assets'])
             ->whereHas('source', fn ($q) => $q->where('code', '!=', 'eii_satelite'))
             ->whereIn('status', ['catalogada', 'concluido'])
+            ->where(fn ($q) => $q->whereNull('cloud_cover_pct')->orWhere('cloud_cover_pct', '<=', 15.0))
             ->orderByRaw('CASE WHEN spatial_resolution_m IS NULL THEN 9999 ELSE spatial_resolution_m END ASC')
             ->latest('captured_at')
             ->get();
@@ -94,15 +95,15 @@ class EiiSatelliteService
             ];
         }
 
-        // Base contínua de contexto Esri World Imagery (~1,2 m/px) para garantir cobertura total da cidade
+        // Base contínua de contexto Esri World Imagery (zoom 18 ~0,60 m/px; fallback automático para 17/16)
         $sources[] = [
             'code' => 'esri_world_imagery',
             'kind' => 'xyz',
             'url' => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-            'zoom' => 17,
+            'zoom' => 18,
             'priority' => 60,
             'weight' => 1.5,
-            'resolution_m' => 1.19,
+            'resolution_m' => 0.60,
         ];
 
         return $sources;
@@ -113,7 +114,7 @@ class EiiSatelliteService
      *
      * @return array<string, mixed>
      */
-    public function generateForBlock(Block $block, float $targetResM = 0.30, ?array $overrideSources = null): array
+    public function generateForBlock(Block $block, float $targetResM = 0.60, ?array $overrideSources = null): array
     {
         $bbox = $this->blockBbox($block);
         if (! $bbox) {
@@ -133,7 +134,7 @@ class EiiSatelliteService
         }
 
         $script = base_path('resources/python/eii_satellite_fuse.py');
-        $result = Process::timeout(180)->run([
+        $result = Process::timeout(300)->run([
             'python3',
             $script,
             '--bbox',

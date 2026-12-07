@@ -10,9 +10,12 @@ RUN apt-get update \
         libldap2-dev \
         libzip-dev \
         gdal-bin \
+        python3-pip \
+        python3-pil \
         unzip \
         zip \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --break-system-packages --no-cache-dir onnxruntime
 
 # Instala DuckDB CLI para consultas GeoParquet (Overture Maps) com Spatial + HTTPFS
 RUN curl -fsSL https://install.duckdb.org | sh \

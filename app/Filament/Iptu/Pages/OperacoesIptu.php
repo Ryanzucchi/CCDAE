@@ -145,7 +145,7 @@ class OperacoesIptu extends Page implements HasTable
         }
 
         foreach ($blocks as $idx => $block) {
-            GenerateEiiSatelliteBlockJob::dispatch($block->id, 0.30, $idx === $blocks->count() - 1);
+            GenerateEiiSatelliteBlockJob::dispatch($block->id, 0.60, $idx === $blocks->count() - 1);
         }
 
         Notification::make()

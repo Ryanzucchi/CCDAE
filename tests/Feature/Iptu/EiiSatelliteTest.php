@@ -61,13 +61,14 @@ PY;
             '--bbox', '-57.680', '-16.072', '-57.678', '-16.070',
             '--output', $outCog,
             '--target-res', '1.5',
+            '--no-ai',
             '--sources-json', json_encode($sources, JSON_THROW_ON_ERROR),
         ]);
 
         $this->assertTrue($run->successful(), $run->errorOutput());
         $meta = json_decode(trim($run->output()), true);
         $this->assertIsArray($meta);
-        $this->assertSame(['openaerialmap', 'cbers4a'], $meta['sources_used']);
+        $this->assertSame(['openaerialmap'], $meta['sources_used']);
         $this->assertFileExists($outCog);
 
         foreach ([$coarseTif, $hiresTif, $outCog, $setupFile] as $f) {

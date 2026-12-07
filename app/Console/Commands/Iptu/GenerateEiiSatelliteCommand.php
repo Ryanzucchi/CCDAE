@@ -13,7 +13,7 @@ class GenerateEiiSatelliteCommand extends Command
                             {--block= : Código da quadra (ex: QDR-0001)}
                             {--distrito= : ID do distrito}
                             {--limit=5 : Quantidade máxima de quadras quando --all não for usado}
-                            {--res=0.30 : Resolução alvo em metros/pixel}
+                            {--res=0.60 : Resolução base antes da IA 4x em metros/pixel}
                             {--all : Processar todas as quadras pendentes}
                             {--sync : Executar de forma síncrona em vez de enfileirar}
                             {--rebuild-mosaic : Consolidar mosaico VRT da cidade ao final}';

@@ -327,7 +327,8 @@ class MapaEdificacoes extends Page
                 if (! $url) {
                     $downloadUrl = data_get($a->metadata, 'download_url');
                     if ($downloadUrl) {
-                        $url = "{$titilerBase}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=".urlencode($downloadUrl);
+                        $extra = strtolower((string) $a->sensor) === 'uav' ? '&rescale=0,170&colormap_name=viridis' : '';
+                        $url = "{$titilerBase}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=".urlencode($downloadUrl).$extra;
                     }
                 }
 

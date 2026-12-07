@@ -78,7 +78,9 @@ function initIptuBuildingsMap() {
             maxzoom: 17,
             attribution: 'Esri World Imagery',
         });
-        const beforeLayer = map.getLayer('iptu-cog-raster') ? 'iptu-cog-raster' : 'iptu-distritos-outline';
+        const beforeLayer = map.getLayer('iptu-cog-raster')
+            ? 'iptu-cog-raster'
+            : (map.getLayer('iptu-distritos-outline') ? 'iptu-distritos-outline' : undefined);
         map.addLayer({
             id: 'iptu-satellite-base',
             type: 'raster',
@@ -89,7 +91,6 @@ function initIptuBuildingsMap() {
     map.on('load', () => {
         const baseSelect = document.getElementById('iptu-base-layer');
         if (baseSelect) {
-            applyBaseLayer(baseSelect.value);
             baseSelect.addEventListener('change', (e) => applyBaseLayer(e.target.value));
         }
         document.querySelectorAll('[data-base-mode]').forEach((btn) => {
@@ -487,6 +488,10 @@ function initIptuBuildingsMap() {
     map.on('load', () => {
         if (imagerySelect && imagerySelect.value) {
             applyImageryLayer(imagerySelect);
+        }
+        const baseSelect = document.getElementById('iptu-base-layer');
+        if (baseSelect) {
+            applyBaseLayer(baseSelect.value);
         }
     });
 }

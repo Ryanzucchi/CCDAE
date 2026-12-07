@@ -67,7 +67,7 @@ function initIptuBuildingsMap() {
             type: 'raster',
             tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
             tileSize: 256,
-            maxzoom: 19,
+            maxzoom: 17,
             attribution: 'Esri World Imagery',
         });
         const beforeLayer = map.getLayer('iptu-cog-raster') ? 'iptu-cog-raster' : 'iptu-distritos-outline';

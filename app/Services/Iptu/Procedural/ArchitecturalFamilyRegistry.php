@@ -148,15 +148,33 @@ class ArchitecturalFamilyRegistry
     {
         $all = $this->all();
         if ($family && isset($all[$family])) {
-            return $all[$family];
+            return $all[$family] + ['library_preset' => $this->presetForFamily($family)];
         }
 
-        return match (strtolower((string) $typology)) {
-            'comercial' => $all['comercial_loja'],
-            'hotelaria' => $all['hotelaria_hotel'],
-            'institucional' => $all['institucional_publico'],
-            'industrial' => $all['industrial_galpao'],
-            default => $all['residencial_terrea'],
+        $fallbackKey = match (strtolower((string) $typology)) {
+            'comercial' => 'comercial_loja',
+            'hotelaria' => 'hotelaria_hotel',
+            'institucional' => 'institucional_publico',
+            'industrial' => 'industrial_galpao',
+            default => 'residencial_terrea',
+        };
+
+        return $all[$fallbackKey] + ['library_preset' => $this->presetForFamily($fallbackKey)];
+    }
+
+    public function presetForFamily(string $family): string
+    {
+        return match ($family) {
+            'residencial_sobrado' => 'pb_residencial_sobrado',
+            'residencial_garagem' => 'pb_residencial_garagem',
+            'residencial_plana' => 'pb_residencial_plana',
+            'comercial_loja' => 'pb_comercial_loja',
+            'comercial_mercado' => 'pb_comercial_mercado',
+            'comercial_escritorio' => 'pb_comercial_escritorio',
+            'hotelaria_hotel' => 'pb_hotelaria_hotel',
+            'institucional_escola', 'institucional_publico' => 'pb_institucional_escola',
+            'industrial_galpao', 'industrial_fabrica' => 'pb_industrial_galpao',
+            default => 'pb_residencial_terrea',
         };
     }
 }

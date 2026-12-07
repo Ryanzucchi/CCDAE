@@ -102,6 +102,39 @@ class ModularBuildingComposer
             ];
         }
 
+        // Elementos típicos brasileiros (varanda frontal, muro de divisa e portão)
+        if (! empty($recipe['has_porch'])) {
+            $parts[] = [
+                'size' => [$width * 0.65, 0.16, 1.8],
+                'offset' => [0.0, 0.18 + $floorHeight, ($depth / 2.0) + 0.9],
+                'color' => $roofColor,
+            ];
+        }
+
+        if (! empty($recipe['has_wall_fence'])) {
+            $fenceZ = ($depth / 2.0) + 2.4;
+            $leftW = max(1.5, ($width * 0.45));
+            // Muro esquerdo
+            $parts[] = [
+                'size' => [$leftW, 1.85, 0.2],
+                'offset' => [-($width / 2.0) + ($leftW / 2.0), 0.0, $fenceZ],
+                'color' => [0.84, 0.82, 0.78, 1.0],
+            ];
+            // Muro direito
+            $parts[] = [
+                'size' => [$leftW, 1.85, 0.2],
+                'offset' => [($width / 2.0) - ($leftW / 2.0), 0.0, $fenceZ],
+                'color' => [0.84, 0.82, 0.78, 1.0],
+            ];
+            // Portão metálico central
+            $gateW = max(1.4, $width - ($leftW * 2.0));
+            $parts[] = [
+                'size' => [$gateW, 1.8, 0.1],
+                'offset' => [0.0, 0.0, $fenceZ],
+                'color' => [0.24, 0.28, 0.34, 1.0],
+            ];
+        }
+
         $glb = $this->normalizer->buildNormalizedGlb($parts);
         $relative = "generated/{$id}.glb";
         $absPath = $this->catalog->basePath($relative);

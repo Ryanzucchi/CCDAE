@@ -9,11 +9,11 @@ Esta biblioteca 3D unifica três coleções gratuitas para visualização arquit
    - Uso: Componentes modulares (`walls`, `roofs`, `windows`, `doors`, `details`)
 
 2. **Prédios Brasil Low Poly**
-   - Origem: Coleção comunitária brasileira Low Poly (arquitetura residencial e comercial brasileira)
+   - Origem: https://kkyqr.itch.io/low-poly-brazil-buildings-kit
    - Licença: CC-BY 4.0 / MIT (preservar atribuição do autor original ao importar arquivos em `sources/predios-brasil/`)
-   - Uso: Presets arquitetônicos residenciais e comerciais brasileiros (`presets/`)
+   - Uso: Presets arquitetônicos residenciais e comerciais brasileiros (`presets/`, muros e portões)
 
 3. **Kit Cidade Low Poly**
-   - Origem: Coleção urbana Low Poly (árvores, vias, mobiliário urbano e edificações)
+   - Origem: https://github.com/kayquer/kit-cidade-lowpoly
    - Licença: CC0 / CC-BY 4.0 (preservar arquivo de licença do pacote em `sources/kit-cidade/`)
    - Uso: Elementos urbanos de contexto (`details/`, `presets/`)

@@ -1,6 +1,6 @@
 {
     "schema_version": "1.0",
-    "updated_at": "2026-12-07T14:12:43-04:00",
+    "updated_at": "2026-12-07T14:16:50-04:00",
     "normalization": {
         "unit": "meter",
         "scale": 1,
@@ -19,12 +19,14 @@
         },
         "predios-brasil": {
             "name": "Prédios Brasil Low Poly",
+            "source_url": "https://kkyqr.itch.io/low-poly-brazil-buildings-kit",
             "license": "CC-BY-4.0",
             "license_file": "licenses/PREDIOS_BRASIL_LICENSE.txt",
             "source_dir": "sources/predios-brasil"
         },
         "kit-cidade": {
             "name": "Kit Cidade Low Poly",
+            "source_url": "https://github.com/kayquer/kit-cidade-lowpoly",
             "license": "CC0-1.0 / CC-BY-4.0",
             "license_file": "licenses/KIT_CIDADE_LICENSE.txt",
             "source_dir": "sources/kit-cidade"
@@ -140,6 +142,78 @@
             "instancing_ready": true
         },
         {
+            "id": "pb_muro_alvenaria_3m",
+            "name": "Muro de Alvenaria Rebocado 3m (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "walls",
+            "file": "components/walls/pb_muro_alvenaria_3m.glb",
+            "polygon_count": 24,
+            "dimensions_m": {
+                "width": 3.05,
+                "height": 1.95,
+                "depth": 0.26
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 1772,
+            "checksum_sha256": "62942dee28a34845efeed4f17b3f5abc3c22cb70925626189f1201386be7effa",
+            "instancing_ready": true
+        },
+        {
+            "id": "pb_portao_garagem",
+            "name": "Portão Metálico de Garagem (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "doors",
+            "file": "components/doors/pb_portao_garagem.glb",
+            "polygon_count": 24,
+            "dimensions_m": {
+                "width": 3.3,
+                "height": 2.38,
+                "depth": 0.22
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 1768,
+            "checksum_sha256": "47119518bb36a136f0bb4d22e5da02068e20ae96b497b56cf7d7ed1fe58521f3",
+            "instancing_ready": true
+        },
+        {
+            "id": "pb_portao_pedestre",
+            "name": "Portão Social com Grade (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "doors",
+            "file": "components/doors/pb_portao_pedestre.glb",
+            "polygon_count": 24,
+            "dimensions_m": {
+                "width": 1.3,
+                "height": 2.06,
+                "depth": 0.22
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 1756,
+            "checksum_sha256": "533e7863f3b6909babb0d310c4de8315b7753ce1d1a40e0d1355526aed8d6ea8",
+            "instancing_ready": true
+        },
+        {
+            "id": "pb_varanda_colonial",
+            "name": "Varanda / Beiral Colonial (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "details",
+            "file": "components/details/pb_varanda_colonial.glb",
+            "polygon_count": 36,
+            "dimensions_m": {
+                "width": 5,
+                "height": 2.98,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 2564,
+            "checksum_sha256": "58a235b703165913b5467a627c8acee590c7a85562d748d499513567f40d9348",
+            "instancing_ready": true
+        },
+        {
             "id": "kit_cidade_arvore_urbana",
             "name": "Árvore Urbana Low Poly (Kit Cidade)",
             "collection": "kit-cidade",
@@ -155,6 +229,24 @@
             "scale_to_meters": 1,
             "file_size_bytes": 1760,
             "checksum_sha256": "e0f9fd26045f7587368aeb44deaee71b24805eb20bf155b3760edf4852fecca9",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit_cidade_palmeira_pantanal",
+            "name": "Palmeira Urbana Regional (Kit Cidade)",
+            "collection": "kit-cidade",
+            "category": "details",
+            "file": "components/details/kit_cidade_palmeira_pantanal.glb",
+            "polygon_count": 24,
+            "dimensions_m": {
+                "width": 2.4,
+                "height": 5.2,
+                "depth": 2.4
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 1752,
+            "checksum_sha256": "840a8110fab630815cac3450de034c28b8cf49b7466510e57a677351d1bcdcfa",
             "instancing_ready": true
         },
         {
@@ -174,12 +266,825 @@
             "file_size_bytes": 1784,
             "checksum_sha256": "8c7625d03ee844713f041a83c5ecd63ee4a2d12b20e20c9a6a66e1d451df367d",
             "instancing_ready": true
+        },
+        {
+            "id": "kit_cidade_semaforo",
+            "name": "Semáforo Urbano (Kit Cidade)",
+            "collection": "kit-cidade",
+            "category": "details",
+            "file": "components/details/kit_cidade_semaforo.glb",
+            "polygon_count": 24,
+            "dimensions_m": {
+                "width": 0.35,
+                "height": 4.5,
+                "depth": 0.43
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 1772,
+            "checksum_sha256": "bd95cfb451e23ae208e76b7dc528225469e9b61ecfcd613546ec2ffe6bc2678f",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit_cidade_ponto_onibus",
+            "name": "Abrigo / Ponto de Ônibus (Kit Cidade)",
+            "collection": "kit-cidade",
+            "category": "details",
+            "file": "components/details/kit_cidade_ponto_onibus.glb",
+            "polygon_count": 36,
+            "dimensions_m": {
+                "width": 3.6,
+                "height": 2.49,
+                "depth": 1.6
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 2560,
+            "checksum_sha256": "43f945acbe58f9e55fbe134159ab0cd63fff67e44e5bd04955c3cac976aca6f7",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit_cidade_banco_praca",
+            "name": "Banco de Praça Urbano (Kit Cidade)",
+            "collection": "kit-cidade",
+            "category": "details",
+            "file": "components/details/kit_cidade_banco_praca.glb",
+            "polygon_count": 24,
+            "dimensions_m": {
+                "width": 1.8,
+                "height": 0.95,
+                "depth": 0.555
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 1756,
+            "checksum_sha256": "86d62d30691aa45789127e19d8e4c153b4b39dc0e90b02d940d71701250d34ed",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit_cidade_trecho_rua",
+            "name": "Trecho de Rua com Meio-Fio (Kit Cidade)",
+            "collection": "kit-cidade",
+            "category": "details",
+            "file": "components/details/kit_cidade_trecho_rua.glb",
+            "polygon_count": 36,
+            "dimensions_m": {
+                "width": 10,
+                "height": 0.16,
+                "depth": 10
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 2488,
+            "checksum_sha256": "b58d97baeee79fa00d856795ad64cadb04bf6a12c299cc7759fbbb00ef9173b9",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_banco_praca",
+            "name": "Banco Praca",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_banco_praca.glb",
+            "source_file": "sources/kit-cidade/mobiliario/banco_praca.glb",
+            "dimensions_m": {
+                "width": 0.72,
+                "height": 0.37,
+                "depth": 0.222
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 26272,
+            "checksum_sha256": "72e923e6de5a3558a32e3203d2885213ba39f1c5dbbcc049f7b64fcb38b0b32e",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_barril_chuva",
+            "name": "Barril Chuva",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_barril_chuva.glb",
+            "source_file": "sources/kit-cidade/mobiliario/barril_chuva.glb",
+            "dimensions_m": {
+                "width": 0.515,
+                "height": 0.975,
+                "depth": 0.437
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 43352,
+            "checksum_sha256": "f2017ffc51eb9f782dc866350fe98f6b3caba00c18b23a428e550d41f842c0fe",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_bebedouro",
+            "name": "Bebedouro",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_bebedouro.glb",
+            "source_file": "sources/kit-cidade/mobiliario/bebedouro.glb",
+            "dimensions_m": {
+                "width": 0.387,
+                "height": 0.442,
+                "depth": 0.347
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 29112,
+            "checksum_sha256": "27d9107f37b922f49b51534f9c51931daf923ff403d0fc88544d57e5d49b729c",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_bicicletario",
+            "name": "Bicicletario",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_bicicletario.glb",
+            "source_file": "sources/kit-cidade/mobiliario/bicicletario.glb",
+            "dimensions_m": {
+                "width": 0.9,
+                "height": 0.368,
+                "depth": 0.62
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 27956,
+            "checksum_sha256": "636c60c39577660bc58a455201a265aec8be99d728df078842c31a578960063d",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_cerca_madeira",
+            "name": "Cerca Madeira",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_cerca_madeira.glb",
+            "source_file": "sources/kit-cidade/mobiliario/cerca_madeira.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.34,
+                "depth": 0.073
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 22216,
+            "checksum_sha256": "46adfd08f9b96cd966c817eb0b5c3adda31d72030d6479f4d0e53d7f6de47e99",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_cisterna",
+            "name": "Cisterna",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_cisterna.glb",
+            "source_file": "sources/kit-cidade/mobiliario/cisterna.glb",
+            "dimensions_m": {
+                "width": 0.96,
+                "height": 0.685,
+                "depth": 1.3
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 36408,
+            "checksum_sha256": "4a5ad2a25d55d537c8a6cb77f8823cc23837981c1c9f931ed8ae51590c90a481",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_hidrante",
+            "name": "Hidrante",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_hidrante.glb",
+            "source_file": "sources/kit-cidade/mobiliario/hidrante.glb",
+            "dimensions_m": {
+                "width": 0.23,
+                "height": 0.325,
+                "depth": 0.215
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 23600,
+            "checksum_sha256": "e5769e9412b26c92bde67b41ee6cd5ee3191207d51e263fde2a7acd317c5cc68",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_lixeira",
+            "name": "Lixeira",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_lixeira.glb",
+            "source_file": "sources/kit-cidade/mobiliario/lixeira.glb",
+            "dimensions_m": {
+                "width": 0.22,
+                "height": 0.5,
+                "depth": 0.265
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 17484,
+            "checksum_sha256": "8c56063df2f365ecdd4136cc6ae9ee76c392ac894c18eb2dcaed74f9fc973a1c",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_lixeira_seletiva",
+            "name": "Lixeira Seletiva",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_lixeira_seletiva.glb",
+            "source_file": "sources/kit-cidade/mobiliario/lixeira_seletiva.glb",
+            "dimensions_m": {
+                "width": 0.95,
+                "height": 0.505,
+                "depth": 0.32
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 51484,
+            "checksum_sha256": "961596667516b7f57e481c265dc53e43e76f4c7f2e81468971d3f6062a656d73",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_orelhao",
+            "name": "Orelhao",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_orelhao.glb",
+            "source_file": "sources/kit-cidade/mobiliario/orelhao.glb",
+            "dimensions_m": {
+                "width": 0.323,
+                "height": 0.83,
+                "depth": 0.36
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 22076,
+            "checksum_sha256": "3e630bb9ae7999009f1c80e69afc0e9a102083ba4bd7ede7234d07dc44509a59",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_parquinho",
+            "name": "Parquinho",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_parquinho.glb",
+            "source_file": "sources/kit-cidade/mobiliario/parquinho.glb",
+            "dimensions_m": {
+                "width": 1.54,
+                "height": 0.68,
+                "depth": 1.068
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 38500,
+            "checksum_sha256": "288ae27a976c91d818f30966d03fb39412a06e0a6ff6ba9ead5e586d1209b66f",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_placa_educativa",
+            "name": "Placa Educativa",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_placa_educativa.glb",
+            "source_file": "sources/kit-cidade/mobiliario/placa_educativa.glb",
+            "dimensions_m": {
+                "width": 0.72,
+                "height": 0.69,
+                "depth": 0.16
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 22908,
+            "checksum_sha256": "655985c0aea93bb420d5397a18dd88e19bf967ecdbff4ba5cb21bdbbc81c54db",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_placa_pare",
+            "name": "Placa Pare",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_placa_pare.glb",
+            "source_file": "sources/kit-cidade/mobiliario/placa_pare.glb",
+            "dimensions_m": {
+                "width": 0.277,
+                "height": 0.819,
+                "depth": 0.1
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 9996,
+            "checksum_sha256": "80d9e49db7de740ce6a2252d1440aa72857bcde8223538be12a4ad1f1b681893",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_ponto_onibus",
+            "name": "Ponto Onibus",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_ponto_onibus.glb",
+            "source_file": "sources/kit-cidade/mobiliario/ponto_onibus.glb",
+            "dimensions_m": {
+                "width": 1.126,
+                "height": 0.845,
+                "depth": 0.51
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 39164,
+            "checksum_sha256": "9f1ab9889d67fccad2b7dc81938ca7f60b32d1de7ed472bf2ab68c09ae7a7e89",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_poste_luz",
+            "name": "Poste Luz",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_poste_luz.glb",
+            "source_file": "sources/kit-cidade/mobiliario/poste_luz.glb",
+            "dimensions_m": {
+                "width": 0.634,
+                "height": 1.715,
+                "depth": 0.187
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 16072,
+            "checksum_sha256": "6187c15c04bc8d4883bd1a27a1d9789d98aa7c2599531dca77b9b58e7bf3d61f",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_poste_solar",
+            "name": "Poste Solar",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_poste_solar.glb",
+            "source_file": "sources/kit-cidade/mobiliario/poste_solar.glb",
+            "dimensions_m": {
+                "width": 0.7,
+                "height": 1.755,
+                "depth": 0.271
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 22568,
+            "checksum_sha256": "17d5716bef3a5e7f1a0c4f9b0a23794f812e7f78da0c56612f40fbb965189f83",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_quiosque",
+            "name": "Quiosque",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_quiosque.glb",
+            "source_file": "sources/kit-cidade/mobiliario/quiosque.glb",
+            "dimensions_m": {
+                "width": 0.92,
+                "height": 1.03,
+                "depth": 1.06
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 32696,
+            "checksum_sha256": "5cf5e5a00ac7d928661f314590b45f3f4de3831b4f78048d50f54fdd20e86a5e",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_semaforo",
+            "name": "Semaforo",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_semaforo.glb",
+            "source_file": "sources/kit-cidade/mobiliario/semaforo.glb",
+            "dimensions_m": {
+                "width": 0.99,
+                "height": 1.38,
+                "depth": 0.22
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 29620,
+            "checksum_sha256": "1a4daab17ac22e9129d712d90531f2e1754c2c324dc91eabaecdf49002d27db0",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_semaforo_pedestre",
+            "name": "Semaforo Pedestre",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_semaforo_pedestre.glb",
+            "source_file": "sources/kit-cidade/mobiliario/semaforo_pedestre.glb",
+            "dimensions_m": {
+                "width": 0.14,
+                "height": 0.88,
+                "depth": 0.183
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 15860,
+            "checksum_sha256": "daad40ab1ddcfecd90b6e8988c584ec0dfc18ce06783cc17914397a23b08ebfa",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_vaso_planta",
+            "name": "Vaso Planta",
+            "collection": "kit-cidade",
+            "category": "mobiliario",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_vaso_planta.glb",
+            "source_file": "sources/kit-cidade/mobiliario/vaso_planta.glb",
+            "dimensions_m": {
+                "width": 0.46,
+                "height": 0.413,
+                "depth": 0.46
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 26736,
+            "checksum_sha256": "6ad47f7851aa0c12c88aea45abce49b8f1271b583c25dcf104802ec7abca0a56",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_asfalto_cruzamento",
+            "name": "Asfalto Cruzamento",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_asfalto_cruzamento.glb",
+            "source_file": "sources/kit-cidade/ruas/asfalto_cruzamento.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.375,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 31228,
+            "checksum_sha256": "74c246b13ad17d9bac21b9e20f380272098f2df27e98ec4ee3437c528f1420be",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_asfalto_curva",
+            "name": "Asfalto Curva",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_asfalto_curva.glb",
+            "source_file": "sources/kit-cidade/ruas/asfalto_curva.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.462,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 32064,
+            "checksum_sha256": "112ea0fb1d0f7d6ddec132a94929c7d857e4e8e2d74efadfa08a01b746dd8b79",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_asfalto_faixa_pedestre",
+            "name": "Asfalto Faixa Pedestre",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_asfalto_faixa_pedestre.glb",
+            "source_file": "sources/kit-cidade/ruas/asfalto_faixa_pedestre.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.376,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 16708,
+            "checksum_sha256": "ccea4173feb55d8486947c712c6d60e7cc5011269a94144f203f3765107d3d15",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_asfalto_ponta",
+            "name": "Asfalto Ponta",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_asfalto_ponta.glb",
+            "source_file": "sources/kit-cidade/ruas/asfalto_ponta.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.561,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 33636,
+            "checksum_sha256": "ecd7b2eb32717ae6fce79a2f1bda4d47dd9a26f0cd201d3cf148e8b1a5b17647",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_asfalto_reta",
+            "name": "Asfalto Reta",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_asfalto_reta.glb",
+            "source_file": "sources/kit-cidade/ruas/asfalto_reta.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.375,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 11292,
+            "checksum_sha256": "bbfa414809f5297af3300ca377dc7e16463a0de4142075c2d4d9c97e4a496ecc",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_asfalto_t",
+            "name": "Asfalto T",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_asfalto_t.glb",
+            "source_file": "sources/kit-cidade/ruas/asfalto_t.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.375,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 19336,
+            "checksum_sha256": "58ef819f7c00826b1ee31cfe38c0a2eda2317af1bf01fbb080027e340b06758a",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_calcada",
+            "name": "Calcada",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_calcada.glb",
+            "source_file": "sources/kit-cidade/ruas/calcada.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.373,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 8756,
+            "checksum_sha256": "d73ae399b8da7b089096528431db9ed29919594810ce7dca06e0938cdd0d86f9",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_estacionamento",
+            "name": "Estacionamento",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_estacionamento.glb",
+            "source_file": "sources/kit-cidade/ruas/estacionamento.glb",
+            "dimensions_m": {
+                "width": 2.008,
+                "height": 1.021,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 24848,
+            "checksum_sha256": "ec0ca2d43db89b077a103a706d2c294491375441e09428d560bb4856c1aa32c2",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_ponte",
+            "name": "Ponte",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_ponte.glb",
+            "source_file": "sources/kit-cidade/ruas/ponte.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.57,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 29164,
+            "checksum_sha256": "e97fc730a4fa678bf0d74639da3219c3b5d8b8ab240633aa0387ac1a6685777e",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_praca",
+            "name": "Praca",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_praca.glb",
+            "source_file": "sources/kit-cidade/ruas/praca.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 1.272,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 41024,
+            "checksum_sha256": "4c1d3050039ef358c4ce9576895b570f1b9dddc3fca34a179ce86c0a2217f838",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_terra_curva",
+            "name": "Terra Curva",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_terra_curva.glb",
+            "source_file": "sources/kit-cidade/ruas/terra_curva.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.42,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 27468,
+            "checksum_sha256": "f43ffe04f06f426549f4734f5d6976a8219387d03ca73efb40b3deea1b3f391f",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_terra_reta",
+            "name": "Terra Reta",
+            "collection": "kit-cidade",
+            "category": "ruas",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_terra_reta.glb",
+            "source_file": "sources/kit-cidade/ruas/terra_reta.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 0.42,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 15292,
+            "checksum_sha256": "169759fb722959adb6fa2f45bc7383afd3be0c2313b08190f9dcda0d1ed8d845",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_araucaria",
+            "name": "Araucaria",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_araucaria.glb",
+            "source_file": "sources/kit-cidade/vegetacao/araucaria.glb",
+            "dimensions_m": {
+                "width": 1.37,
+                "height": 1.8,
+                "depth": 1.36
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 31832,
+            "checksum_sha256": "255bd77db457274f362b6a0c9210193747386826797a7f0bbbd3d6ad08d1b57e",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_arbustos",
+            "name": "Arbustos",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_arbustos.glb",
+            "source_file": "sources/kit-cidade/vegetacao/arbustos.glb",
+            "dimensions_m": {
+                "width": 0.644,
+                "height": 0.289,
+                "depth": 0.579
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 19100,
+            "checksum_sha256": "f1153f33a888d8a47d3c2fbc722f49d97b8503c2d59cf057cb01779cde7999b7",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_buriti",
+            "name": "Buriti",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_buriti.glb",
+            "source_file": "sources/kit-cidade/vegetacao/buriti.glb",
+            "dimensions_m": {
+                "width": 0.965,
+                "height": 1.952,
+                "depth": 1.014
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 38764,
+            "checksum_sha256": "8ff94a6b8309c57c228756e5dd33618c4ff963cff9598928677345bcff3eacab",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_composteira",
+            "name": "Composteira",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_composteira.glb",
+            "source_file": "sources/kit-cidade/vegetacao/composteira.glb",
+            "dimensions_m": {
+                "width": 0.9,
+                "height": 0.427,
+                "depth": 0.514
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 85160,
+            "checksum_sha256": "56d388efd98c000082e558ea6b64f8225ad6e46544ef2ae1b34e6b88e5fed333",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_horta",
+            "name": "Horta",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_horta.glb",
+            "source_file": "sources/kit-cidade/vegetacao/horta.glb",
+            "dimensions_m": {
+                "width": 0.9,
+                "height": 0.45,
+                "depth": 0.5
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 38700,
+            "checksum_sha256": "106c5d9d4689b387ec3fb70aec443ca440026692a70dc66da499faf93d81432a",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_ipe_amarelo",
+            "name": "Ipe Amarelo",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_ipe_amarelo.glb",
+            "source_file": "sources/kit-cidade/vegetacao/ipe_amarelo.glb",
+            "dimensions_m": {
+                "width": 1.1,
+                "height": 1.73,
+                "depth": 0.76
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 28400,
+            "checksum_sha256": "523116f74ffbcae9a40690fad988f5d72ba683284f19a89a8c379d290eadc337",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_pedras",
+            "name": "Pedras",
+            "collection": "kit-cidade",
+            "category": "vegetacao",
+            "typology": "urbano",
+            "file": "components/details/kit-cidade_pedras.glb",
+            "source_file": "sources/kit-cidade/vegetacao/pedras.glb",
+            "dimensions_m": {
+                "width": 0.696,
+                "height": 0.3,
+                "depth": 0.48
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 11180,
+            "checksum_sha256": "61bba4b52c03b3b145786ca50ce6b9d80e0d3aa773d7c660fb71f8dbb6a7c907",
+            "instancing_ready": true
         }
     ],
     "presets": [
         {
             "id": "pb_residencial_terrea",
-            "name": "Casa Térrea Brasileira (Prédios Brasil)",
+            "name": "Casa Térrea Brasileira com Varanda e Muro (Prédios Brasil)",
             "collection": "predios-brasil",
             "category": "preset",
             "typology": "residencial",
@@ -187,16 +1092,16 @@
             "composed_from": [],
             "floors": 1,
             "roof_type": "pitched",
-            "polygon_count": 68,
+            "polygon_count": 116,
             "dimensions_m": {
                 "width": 9.1,
                 "height": 4.83,
-                "depth": 7.1
+                "depth": 9.3
             },
             "pivot": "bottom-center",
             "scale_to_meters": 1,
-            "file_size_bytes": 4776,
-            "checksum_sha256": "de3526cd1754c316c9883946b504bc703d74a4920687aa76828f4a1cc78e3375",
+            "file_size_bytes": 7960,
+            "checksum_sha256": "ffd4cbc5b302c16e8010106c544fd1fc05c4c0726649798c7a135ca89c8ebba9",
             "lod": [
                 "lod1",
                 "lod2",
@@ -207,7 +1112,7 @@
         },
         {
             "id": "pb_residencial_sobrado",
-            "name": "Sobrado Residencial (Prédios Brasil)",
+            "name": "Sobrado Brasileiro com Muro e Portão (Prédios Brasil)",
             "collection": "predios-brasil",
             "category": "preset",
             "typology": "residencial",
@@ -215,16 +1120,16 @@
             "composed_from": [],
             "floors": 2,
             "roof_type": "pitched",
-            "polygon_count": 116,
+            "polygon_count": 164,
             "dimensions_m": {
                 "width": 9.6,
                 "height": 7.63,
-                "depth": 8.1
+                "depth": 10.3
             },
             "pivot": "bottom-center",
             "scale_to_meters": 1,
-            "file_size_bytes": 7876,
-            "checksum_sha256": "77f6ff02638fec5612bcaca1c2d1be8b6b47e9c9e5806abdd2b39b5e4a059842",
+            "file_size_bytes": 11080,
+            "checksum_sha256": "06f38e1dc61dc9182063e1539f9815dfeb556518d5e39a6b1a6b1ec184faa1b4",
             "lod": [
                 "lod1",
                 "lod2",
@@ -234,8 +1139,64 @@
             "architectural_family": "residencial_sobrado"
         },
         {
+            "id": "pb_residencial_garagem",
+            "name": "Casa Térrea com Garagem e Portão (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/pb_residencial_garagem.glb",
+            "composed_from": [],
+            "floors": 1,
+            "roof_type": "pitched",
+            "polygon_count": 104,
+            "dimensions_m": {
+                "width": 10.6,
+                "height": 4.83,
+                "depth": 9.8
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 7088,
+            "checksum_sha256": "7d8098df1b81ee71019c25e42be7cd8a8b3bf6b2159d414b4ba66d7308691398",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "residencial_garagem"
+        },
+        {
+            "id": "pb_residencial_plana",
+            "name": "Casa Contemporânea Platibanda (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/pb_residencial_plana.glb",
+            "composed_from": [],
+            "floors": 2,
+            "roof_type": "flat",
+            "polygon_count": 168,
+            "dimensions_m": {
+                "width": 10.1,
+                "height": 6.53,
+                "depth": 9.8
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 11148,
+            "checksum_sha256": "1d6b091e3d84756b23225938bea08efe1e159582f0a1f0644c07d9924ccb724e",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "residencial_plana"
+        },
+        {
             "id": "pb_comercial_loja",
-            "name": "Comércio Térreo / Loja (Prédios Brasil)",
+            "name": "Comércio Térreo / Loja de Bairro (Prédios Brasil)",
             "collection": "predios-brasil",
             "category": "preset",
             "typology": "comercial",
@@ -262,12 +1223,40 @@
             "architectural_family": "comercial_loja"
         },
         {
-            "id": "pb_comercial_edificio",
+            "id": "pb_comercial_mercado",
+            "name": "Mercado / Galpão Comercial (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/pb_comercial_mercado.glb",
+            "composed_from": [],
+            "floors": 1,
+            "roof_type": "flat",
+            "polygon_count": 96,
+            "dimensions_m": {
+                "width": 16.6,
+                "height": 5.33,
+                "depth": 12.6
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 6524,
+            "checksum_sha256": "3379c829dad2e8024de9bc60344be1ebaab8c2e7c3aac67cd4ae9204d85a9deb",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "comercial_mercado"
+        },
+        {
+            "id": "pb_comercial_escritorio",
             "name": "Edifício Comercial 4 Pavimentos (Prédios Brasil)",
             "collection": "predios-brasil",
             "category": "preset",
             "typology": "comercial",
-            "file": "presets/pb_comercial_edificio.glb",
+            "file": "presets/pb_comercial_escritorio.glb",
             "composed_from": [],
             "floors": 4,
             "roof_type": "flat",
@@ -288,6 +1277,90 @@
             ],
             "instancing_ready": true,
             "architectural_family": "comercial_escritorio"
+        },
+        {
+            "id": "pb_hotelaria_hotel",
+            "name": "Hotel Regional 5 Pavimentos (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "preset",
+            "typology": "hotelaria",
+            "file": "presets/pb_hotelaria_hotel.glb",
+            "composed_from": [],
+            "floors": 5,
+            "roof_type": "flat",
+            "polygon_count": 396,
+            "dimensions_m": {
+                "width": 14.6,
+                "height": 16.03,
+                "depth": 12.1
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 26372,
+            "checksum_sha256": "44af7aede2eb55378118ecd869e520a6d77f97bcff245654051f1b78682606c8",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "hotelaria_hotel"
+        },
+        {
+            "id": "pb_institucional_escola",
+            "name": "Escola / Edifício Público Regional (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/pb_institucional_escola.glb",
+            "composed_from": [],
+            "floors": 2,
+            "roof_type": "pitched",
+            "polygon_count": 212,
+            "dimensions_m": {
+                "width": 15.6,
+                "height": 8.63,
+                "depth": 11.8
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 14124,
+            "checksum_sha256": "4c70478b5b27972120aea149c04c04af0e6fbf300a1d0ac1cbb79410f7e00c9e",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "institucional_escola"
+        },
+        {
+            "id": "pb_industrial_galpao",
+            "name": "Galpão Industrial Metálico (Prédios Brasil)",
+            "collection": "predios-brasil",
+            "category": "preset",
+            "typology": "industrial",
+            "file": "presets/pb_industrial_galpao.glb",
+            "composed_from": [],
+            "floors": 1,
+            "roof_type": "pitched",
+            "polygon_count": 116,
+            "dimensions_m": {
+                "width": 18.6,
+                "height": 7.33,
+                "depth": 12.6
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 8012,
+            "checksum_sha256": "d88c28ba00266eb20b04c89a9d4dc6f21f7b09bb48febbb457f3e0c14bb3006b",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "industrial_galpao"
         },
         {
             "id": "kc_predio_misto_urbano",
@@ -316,6 +1389,509 @@
             ],
             "instancing_ready": true,
             "architectural_family": "comercial_escritorio"
+        },
+        {
+            "id": "kc_esquina_comercial_urbana",
+            "name": "Bloco Comercial de Esquina (Kit Cidade)",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kc_esquina_comercial_urbana.glb",
+            "composed_from": [],
+            "floors": 2,
+            "roof_type": "flat",
+            "polygon_count": 120,
+            "dimensions_m": {
+                "width": 11.6,
+                "height": 7.13,
+                "depth": 11.6
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 7996,
+            "checksum_sha256": "6cd748d17bf227a9062a5ac9c330e48eaf93eb29d164d76b9090a6c48c57fe77",
+            "lod": [
+                "lod1",
+                "lod2",
+                "lod3"
+            ],
+            "instancing_ready": true,
+            "architectural_family": "comercial_loja"
+        },
+        {
+            "id": "kit-cidade_banco",
+            "name": "Banco",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_banco.glb",
+            "source_file": "sources/kit-cidade/comercial/banco.glb",
+            "dimensions_m": {
+                "width": 1.911,
+                "height": 1.36,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 46040,
+            "checksum_sha256": "1cc5fefc04660df53d3debc6d56251e37d898668d53ecdda0804ae9570f2fe37",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_escritorio",
+            "name": "Escritorio",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_escritorio.glb",
+            "source_file": "sources/kit-cidade/comercial/escritorio.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 3.118,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 54716,
+            "checksum_sha256": "e6d6734326d882c4049d7134c4e98115938f1b4c4bd6666b35949d55bdee664d",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_hotel",
+            "name": "Hotel",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_hotel.glb",
+            "source_file": "sources/kit-cidade/comercial/hotel.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 3.35,
+                "depth": 1.975
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 46952,
+            "checksum_sha256": "c27495cff99ac7a376c37e6ddb1068194f822400a75f54bab81761216be1fdf9",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_loja_esquina",
+            "name": "Loja Esquina",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_loja_esquina.glb",
+            "source_file": "sources/kit-cidade/comercial/loja_esquina.glb",
+            "dimensions_m": {
+                "width": 1.915,
+                "height": 1.24,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 47128,
+            "checksum_sha256": "8832e636e7bbd26ce42be0dc74a0dca4ceedfdf4a6a43ba15e1248e58f673192",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_mercado",
+            "name": "Mercado",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_mercado.glb",
+            "source_file": "sources/kit-cidade/comercial/mercado.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 0.93,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 37260,
+            "checksum_sha256": "3fa57aefb14112fa2dc9b11d03f10bd03b9d0848bc59929525f8994002ec609a",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_posto_recarga",
+            "name": "Posto Recarga",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_posto_recarga.glb",
+            "source_file": "sources/kit-cidade/comercial/posto_recarga.glb",
+            "dimensions_m": {
+                "width": 1.925,
+                "height": 1.005,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 46616,
+            "checksum_sha256": "e32187a529dc7f10450c0c6f52cb1b0216dc08890ef420dc41ddc6eac87557e3",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_restaurante",
+            "name": "Restaurante",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_restaurante.glb",
+            "source_file": "sources/kit-cidade/comercial/restaurante.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 1.32,
+                "depth": 1.905
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 51868,
+            "checksum_sha256": "f135cf8c06d2370069ffb92724865314947709db29daa3e706f635ba1dd941fe",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_shopping",
+            "name": "Shopping",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "comercial",
+            "file": "presets/kit-cidade_shopping.glb",
+            "source_file": "sources/kit-cidade/comercial/shopping.glb",
+            "dimensions_m": {
+                "width": 3.9,
+                "height": 1.182,
+                "depth": 3.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 58060,
+            "checksum_sha256": "8a44c4e9dbbfb09ec0b2eb88b2ca97bc956f9fee40d93592fd22c3183be1a031",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_biblioteca",
+            "name": "Biblioteca",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_biblioteca.glb",
+            "source_file": "sources/kit-cidade/publicos/biblioteca.glb",
+            "dimensions_m": {
+                "width": 2.011,
+                "height": 1.69,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 54664,
+            "checksum_sha256": "a815c4518b4e7efade110492a15f98f89894b05fdc03187769d68dc9787568ec",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_bombeiros",
+            "name": "Bombeiros",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_bombeiros.glb",
+            "source_file": "sources/kit-cidade/publicos/bombeiros.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 1.74,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 45060,
+            "checksum_sha256": "bd1ce785f6dfeb249236cf2ffae2c2ce4243567610c82cefe9515a3bfafc0ac4",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_centro_pesquisa",
+            "name": "Centro Pesquisa",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_centro_pesquisa.glb",
+            "source_file": "sources/kit-cidade/publicos/centro_pesquisa.glb",
+            "dimensions_m": {
+                "width": 4,
+                "height": 2.095,
+                "depth": 4
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 66756,
+            "checksum_sha256": "e1277912147749a69f08606c5eac9652c96cb188771a93c46a684892f7b57279",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_centro_tecnologia",
+            "name": "Centro Tecnologia",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_centro_tecnologia.glb",
+            "source_file": "sources/kit-cidade/publicos/centro_tecnologia.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 2.65,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 48896,
+            "checksum_sha256": "5699bd52acf136168a82a0af2ffd926e35252c09a4394e8ff22d7969c1401e21",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_escola",
+            "name": "Escola",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_escola.glb",
+            "source_file": "sources/kit-cidade/publicos/escola.glb",
+            "dimensions_m": {
+                "width": 4.06,
+                "height": 1.65,
+                "depth": 4
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 83920,
+            "checksum_sha256": "6f50913f7f3cd7c3820782779692e25e7d10b36d174de264be0817f296c5ca16",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_hospital",
+            "name": "Hospital",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_hospital.glb",
+            "source_file": "sources/kit-cidade/publicos/hospital.glb",
+            "dimensions_m": {
+                "width": 4,
+                "height": 2.64,
+                "depth": 4.08
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 78560,
+            "checksum_sha256": "38b1e309937f2110b8b0591df7359eddb2252f0c940a4737e022042c8e9e5f62",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_monumento",
+            "name": "Monumento",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_monumento.glb",
+            "source_file": "sources/kit-cidade/publicos/monumento.glb",
+            "dimensions_m": {
+                "width": 4,
+                "height": 3.14,
+                "depth": 4.05
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 76252,
+            "checksum_sha256": "77bab3c16545584b4257dd0df4b93f5f3646e09b89e8852d73d749a4373a9b9a",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_museu",
+            "name": "Museu",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_museu.glb",
+            "source_file": "sources/kit-cidade/publicos/museu.glb",
+            "dimensions_m": {
+                "width": 6,
+                "height": 2.69,
+                "depth": 6
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 80372,
+            "checksum_sha256": "8ca57385a42c2fc603e5565bff25443c7094b7e2d290dcfad77e0f8d75e45ca3",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_policia",
+            "name": "Policia",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_policia.glb",
+            "source_file": "sources/kit-cidade/publicos/policia.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 1.81,
+                "depth": 2
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 52224,
+            "checksum_sha256": "45df7aa0162b027858cbd29791977517c4efaa63dcf5e0e73507ae20f682f527",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_posto_saude",
+            "name": "Posto Saude",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_posto_saude.glb",
+            "source_file": "sources/kit-cidade/publicos/posto_saude.glb",
+            "dimensions_m": {
+                "width": 2,
+                "height": 1.16,
+                "depth": 2.011
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 51928,
+            "checksum_sha256": "92c40cc8259b1b730339382a9ad019b48f9bf66a8a85f16ba0dbdb4d3186bdc0",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_prefeitura",
+            "name": "Prefeitura",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_prefeitura.glb",
+            "source_file": "sources/kit-cidade/publicos/prefeitura.glb",
+            "dimensions_m": {
+                "width": 4,
+                "height": 2.99,
+                "depth": 4
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 76328,
+            "checksum_sha256": "a8484aa17155436dc9ff43dd1b4221baf31107f5ae3baeb4182711bc3a959126",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_universidade",
+            "name": "Universidade",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "institucional",
+            "file": "presets/kit-cidade_universidade.glb",
+            "source_file": "sources/kit-cidade/publicos/universidade.glb",
+            "dimensions_m": {
+                "width": 6,
+                "height": 3.39,
+                "depth": 6
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 87720,
+            "checksum_sha256": "5cf97746c7f2c39c5a4ba205260b1a6ff72c3dbc5c074432f433f78d4d90f808",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_casa_simples",
+            "name": "Casa Simples",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/kit-cidade_casa_simples.glb",
+            "source_file": "sources/kit-cidade/residencial/casa_simples.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 1.15,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 44148,
+            "checksum_sha256": "22c3481f29f56725ac54aca37133396603e18b2981108dc2c331ade3b177a109",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_casa_sobrado",
+            "name": "Casa Sobrado",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/kit-cidade_casa_sobrado.glb",
+            "source_file": "sources/kit-cidade/residencial/casa_sobrado.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 1.53,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 43820,
+            "checksum_sha256": "e08dafe0b03e44d6824a298ca1fd68a47864bc1812e3737cd55d822ab21c7144",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_casas_geminadas",
+            "name": "Casas Geminadas",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/kit-cidade_casas_geminadas.glb",
+            "source_file": "sources/kit-cidade/residencial/casas_geminadas.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 0.99,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 44540,
+            "checksum_sha256": "2d1dd35b07c318a3965e94d459567a3e312d6cf9150fc54019cab713deebe723",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_predio_alto",
+            "name": "Predio Alto",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/kit-cidade_predio_alto.glb",
+            "source_file": "sources/kit-cidade/residencial/predio_alto.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 3.93,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 67640,
+            "checksum_sha256": "47a0efdbaace00545c919848f76fdc8b345a6646a566bfbed1b16e493c43d805",
+            "instancing_ready": true
+        },
+        {
+            "id": "kit-cidade_predio_apartamentos",
+            "name": "Predio Apartamentos",
+            "collection": "kit-cidade",
+            "category": "preset",
+            "typology": "residencial",
+            "file": "presets/kit-cidade_predio_apartamentos.glb",
+            "source_file": "sources/kit-cidade/residencial/predio_apartamentos.glb",
+            "dimensions_m": {
+                "width": 1.9,
+                "height": 2.84,
+                "depth": 1.9
+            },
+            "pivot": "bottom-center",
+            "scale_to_meters": 1,
+            "file_size_bytes": 77680,
+            "checksum_sha256": "48a6f55f03d1e2884bd371108ac5f3e270553cc38d54314f07699218a1ea4aa9",
+            "instancing_ready": true
         }
     ],
     "generated": [

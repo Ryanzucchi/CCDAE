@@ -553,11 +553,26 @@ function initIptuBuildingsMap() {
     const librarySelect = document.getElementById('iptu-library-preset-select');
     if (librarySelect && viewer.library) {
         viewer.library.fetchCatalog().then((catalog) => {
+            const labels = {
+                'predios-brasil': '2. Prédios Brasil — Arquitetura Brasileira',
+                'kit-cidade': '3. Kit Cidade — Contexto Urbano',
+                kenney: '1. Kenney Modular Buildings',
+            };
+            const groups = {};
             (catalog.models || []).forEach((model) => {
+                const col = model.collection || 'outros';
+                if (!groups[col]) {
+                    const og = document.createElement('optgroup');
+                    og.label = labels[col] || col;
+                    groups[col] = og;
+                }
                 const opt = document.createElement('option');
                 opt.value = model.id;
-                opt.textContent = `[${model.collection}] ${model.name}`;
-                librarySelect.appendChild(opt);
+                opt.textContent = model.name;
+                groups[col].appendChild(opt);
+            });
+            ['predios-brasil', 'kit-cidade', 'kenney'].forEach((key) => {
+                if (groups[key]) librarySelect.appendChild(groups[key]);
             });
         }).catch(() => {});
 

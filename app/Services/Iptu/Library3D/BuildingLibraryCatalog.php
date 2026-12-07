@@ -136,12 +136,14 @@ class BuildingLibraryCatalog
                 ],
                 'predios-brasil' => [
                     'name' => 'Prédios Brasil Low Poly',
+                    'source_url' => 'https://kkyqr.itch.io/low-poly-brazil-buildings-kit',
                     'license' => 'CC-BY-4.0',
                     'license_file' => 'licenses/PREDIOS_BRASIL_LICENSE.txt',
                     'source_dir' => 'sources/predios-brasil',
                 ],
                 'kit-cidade' => [
                     'name' => 'Kit Cidade Low Poly',
+                    'source_url' => 'https://github.com/kayquer/kit-cidade-lowpoly',
                     'license' => 'CC0-1.0 / CC-BY-4.0',
                     'license_file' => 'licenses/KIT_CIDADE_LICENSE.txt',
                     'source_dir' => 'sources/kit-cidade',

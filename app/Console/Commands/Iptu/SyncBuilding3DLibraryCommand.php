@@ -90,21 +90,34 @@ class SyncBuilding3DLibraryCommand extends Command
                 }
                 $slug = Str::slug($file->getFilenameWithoutExtension(), '_');
                 $id = "{$collection}_{$slug}";
-                $targetRel = $collection === 'predios-brasil'
+                $relPath = str_replace('\\', '/', $file->getRelativePathname());
+                $subFolder = explode('/', $relPath)[0] ?? '';
+
+                $isPreset = $collection === 'predios-brasil'
+                    || ($collection === 'kit-cidade' && in_array($subFolder, ['residencial', 'comercial', 'publicos'], true));
+
+                $targetRel = $isPreset
                     ? "presets/{$id}.glb"
                     : "components/details/{$id}.glb";
                 $targetAbs = $catalog->basePath($targetRel);
                 File::copy($file->getPathname(), $targetAbs);
                 $meta = $normalizer->inspect($targetAbs);
 
+                $typology = match ($subFolder) {
+                    'comercial' => 'comercial',
+                    'publicos' => 'institucional',
+                    'residencial' => 'residencial',
+                    default => $collection === 'predios-brasil' ? 'residencial' : 'urbano',
+                };
+
                 $entry = [
                     'id' => $id,
                     'name' => Str::headline($file->getFilenameWithoutExtension()),
                     'collection' => $collection,
-                    'category' => $collection === 'predios-brasil' ? 'preset' : 'details',
-                    'typology' => $collection === 'predios-brasil' ? 'residencial' : 'urbano',
+                    'category' => $isPreset ? 'preset' : ($subFolder ?: 'details'),
+                    'typology' => $typology,
                     'file' => $targetRel,
-                    'source_file' => "sources/{$collection}/".$file->getRelativePathname(),
+                    'source_file' => "sources/{$collection}/{$relPath}",
                     'dimensions_m' => $meta['dimensions_m'],
                     'pivot' => $meta['pivot'],
                     'scale_to_meters' => $meta['scale_to_meters'],
@@ -113,7 +126,7 @@ class SyncBuilding3DLibraryCommand extends Command
                     'instancing_ready' => true,
                 ];
 
-                if ($collection === 'predios-brasil') {
+                if ($isPreset) {
                     $presets[] = $entry;
                 } else {
                     $components[] = $entry;
@@ -222,6 +235,51 @@ class SyncBuilding3DLibraryCommand extends Command
                 ],
             ],
             [
+                'id' => 'pb_muro_alvenaria_3m',
+                'name' => 'Muro de Alvenaria Rebocado 3m (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'category' => 'walls',
+                'file' => 'components/walls/pb_muro_alvenaria_3m.glb',
+                'parts' => [
+                    ['size' => [3.0, 1.85, 0.2], 'color' => [0.85, 0.82, 0.77, 1.0]],
+                    ['size' => [3.05, 0.1, 0.26], 'offset' => [0.0, 1.85, 0.0], 'color' => [0.55, 0.56, 0.58, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'pb_portao_garagem',
+                'name' => 'Portão Metálico de Garagem (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'category' => 'doors',
+                'file' => 'components/doors/pb_portao_garagem.glb',
+                'parts' => [
+                    ['size' => [3.2, 2.2, 0.12], 'color' => [0.24, 0.28, 0.34, 1.0]],
+                    ['size' => [3.3, 0.18, 0.22], 'offset' => [0.0, 2.2, 0.0], 'color' => [0.82, 0.80, 0.75, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'pb_portao_pedestre',
+                'name' => 'Portão Social com Grade (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'category' => 'doors',
+                'file' => 'components/doors/pb_portao_pedestre.glb',
+                'parts' => [
+                    ['size' => [1.1, 1.9, 0.1], 'color' => [0.20, 0.24, 0.30, 1.0]],
+                    ['size' => [1.3, 0.16, 0.22], 'offset' => [0.0, 1.9, 0.0], 'color' => [0.82, 0.80, 0.75, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'pb_varanda_colonial',
+                'name' => 'Varanda / Beiral Colonial (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'category' => 'details',
+                'file' => 'components/details/pb_varanda_colonial.glb',
+                'parts' => [
+                    ['size' => [5.0, 0.18, 2.0], 'offset' => [0.0, 2.8, 0.0], 'color' => [0.66, 0.30, 0.21, 1.0]],
+                    ['size' => [0.18, 2.8, 0.18], 'offset' => [-2.2, 0.0, 0.8], 'color' => [0.88, 0.85, 0.78, 1.0]],
+                    ['size' => [0.18, 2.8, 0.18], 'offset' => [2.2, 0.0, 0.8], 'color' => [0.88, 0.85, 0.78, 1.0]],
+                ],
+            ],
+            [
                 'id' => 'kit_cidade_arvore_urbana',
                 'name' => 'Árvore Urbana Low Poly (Kit Cidade)',
                 'collection' => 'kit-cidade',
@@ -230,6 +288,17 @@ class SyncBuilding3DLibraryCommand extends Command
                 'parts' => [
                     ['size' => [0.35, 1.8, 0.35], 'color' => [0.42, 0.28, 0.16, 1.0]],
                     ['size' => [1.9, 2.2, 1.9], 'offset' => [0.0, 1.8, 0.0], 'color' => [0.16, 0.56, 0.28, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'kit_cidade_palmeira_pantanal',
+                'name' => 'Palmeira Urbana Regional (Kit Cidade)',
+                'collection' => 'kit-cidade',
+                'category' => 'details',
+                'file' => 'components/details/kit_cidade_palmeira_pantanal.glb',
+                'parts' => [
+                    ['size' => [0.28, 4.5, 0.28], 'color' => [0.48, 0.36, 0.24, 1.0]],
+                    ['size' => [2.4, 0.7, 2.4], 'offset' => [0.0, 4.5, 0.0], 'color' => [0.14, 0.52, 0.24, 1.0]],
                 ],
             ],
             [
@@ -243,6 +312,52 @@ class SyncBuilding3DLibraryCommand extends Command
                     ['size' => [0.9, 0.14, 0.18], 'offset' => [0.35, 5.1, 0.0], 'color' => [0.96, 0.88, 0.50, 1.0]],
                 ],
             ],
+            [
+                'id' => 'kit_cidade_semaforo',
+                'name' => 'Semáforo Urbano (Kit Cidade)',
+                'collection' => 'kit-cidade',
+                'category' => 'details',
+                'file' => 'components/details/kit_cidade_semaforo.glb',
+                'parts' => [
+                    ['size' => [0.16, 4.2, 0.16], 'color' => [0.22, 0.24, 0.28, 1.0]],
+                    ['size' => [0.35, 0.9, 0.3], 'offset' => [0.0, 3.6, 0.2], 'color' => [0.14, 0.16, 0.18, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'kit_cidade_ponto_onibus',
+                'name' => 'Abrigo / Ponto de Ônibus (Kit Cidade)',
+                'collection' => 'kit-cidade',
+                'category' => 'details',
+                'file' => 'components/details/kit_cidade_ponto_onibus.glb',
+                'parts' => [
+                    ['size' => [3.6, 0.14, 1.6], 'offset' => [0.0, 2.35, 0.0], 'color' => [0.20, 0.46, 0.68, 1.0]],
+                    ['size' => [3.4, 2.2, 0.12], 'offset' => [0.0, 0.1, -0.7], 'color' => [0.76, 0.84, 0.90, 0.85]],
+                    ['size' => [2.2, 0.45, 0.5], 'offset' => [0.0, 0.0, -0.2], 'color' => [0.38, 0.40, 0.44, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'kit_cidade_banco_praca',
+                'name' => 'Banco de Praça Urbano (Kit Cidade)',
+                'collection' => 'kit-cidade',
+                'category' => 'details',
+                'file' => 'components/details/kit_cidade_banco_praca.glb',
+                'parts' => [
+                    ['size' => [1.8, 0.45, 0.55], 'color' => [0.46, 0.30, 0.18, 1.0]],
+                    ['size' => [1.8, 0.5, 0.12], 'offset' => [0.0, 0.45, -0.22], 'color' => [0.46, 0.30, 0.18, 1.0]],
+                ],
+            ],
+            [
+                'id' => 'kit_cidade_trecho_rua',
+                'name' => 'Trecho de Rua com Meio-Fio (Kit Cidade)',
+                'collection' => 'kit-cidade',
+                'category' => 'details',
+                'file' => 'components/details/kit_cidade_trecho_rua.glb',
+                'parts' => [
+                    ['size' => [7.0, 0.08, 10.0], 'color' => [0.22, 0.24, 0.28, 1.0]],
+                    ['size' => [1.5, 0.16, 10.0], 'offset' => [-4.25, 0.0, 0.0], 'color' => [0.68, 0.70, 0.72, 1.0]],
+                    ['size' => [1.5, 0.16, 10.0], 'offset' => [4.25, 0.0, 0.0], 'color' => [0.68, 0.70, 0.72, 1.0]],
+                ],
+            ],
         ];
     }
 
@@ -254,7 +369,7 @@ class SyncBuilding3DLibraryCommand extends Command
         return [
             [
                 'id' => 'pb_residencial_terrea',
-                'name' => 'Casa Térrea Brasileira (Prédios Brasil)',
+                'name' => 'Casa Térrea Brasileira com Varanda e Muro (Prédios Brasil)',
                 'collection' => 'predios-brasil',
                 'typology' => 'residencial',
                 'architectural_family' => 'residencial_terrea',
@@ -263,12 +378,14 @@ class SyncBuilding3DLibraryCommand extends Command
                 'depth_m' => 6.5,
                 'floor_height_m' => 3.0,
                 'roof_type' => 'pitched',
+                'has_porch' => true,
+                'has_wall_fence' => true,
                 'wall_color' => [0.90, 0.86, 0.78, 1.0],
                 'roof_color' => [0.68, 0.31, 0.22, 1.0],
             ],
             [
                 'id' => 'pb_residencial_sobrado',
-                'name' => 'Sobrado Residencial (Prédios Brasil)',
+                'name' => 'Sobrado Brasileiro com Muro e Portão (Prédios Brasil)',
                 'collection' => 'predios-brasil',
                 'typology' => 'residencial',
                 'architectural_family' => 'residencial_sobrado',
@@ -277,12 +394,46 @@ class SyncBuilding3DLibraryCommand extends Command
                 'depth_m' => 7.5,
                 'floor_height_m' => 2.9,
                 'roof_type' => 'pitched',
+                'has_porch' => true,
+                'has_wall_fence' => true,
                 'wall_color' => [0.85, 0.87, 0.90, 1.0],
                 'roof_color' => [0.60, 0.28, 0.20, 1.0],
             ],
             [
+                'id' => 'pb_residencial_garagem',
+                'name' => 'Casa Térrea com Garagem e Portão (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'typology' => 'residencial',
+                'architectural_family' => 'residencial_garagem',
+                'floors' => 1,
+                'width_m' => 10.0,
+                'depth_m' => 7.0,
+                'floor_height_m' => 3.0,
+                'roof_type' => 'pitched',
+                'has_porch' => false,
+                'has_wall_fence' => true,
+                'wall_color' => [0.91, 0.88, 0.80, 1.0],
+                'roof_color' => [0.55, 0.27, 0.19, 1.0],
+            ],
+            [
+                'id' => 'pb_residencial_plana',
+                'name' => 'Casa Contemporânea Platibanda (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'typology' => 'residencial',
+                'architectural_family' => 'residencial_plana',
+                'floors' => 2,
+                'width_m' => 9.5,
+                'depth_m' => 7.0,
+                'floor_height_m' => 3.0,
+                'roof_type' => 'flat',
+                'has_porch' => true,
+                'has_wall_fence' => true,
+                'wall_color' => [0.93, 0.93, 0.93, 1.0],
+                'roof_color' => [0.40, 0.43, 0.48, 1.0],
+            ],
+            [
                 'id' => 'pb_comercial_loja',
-                'name' => 'Comércio Térreo / Loja (Prédios Brasil)',
+                'name' => 'Comércio Térreo / Loja de Bairro (Prédios Brasil)',
                 'collection' => 'predios-brasil',
                 'typology' => 'comercial',
                 'architectural_family' => 'comercial_loja',
@@ -295,7 +446,21 @@ class SyncBuilding3DLibraryCommand extends Command
                 'roof_color' => [0.35, 0.38, 0.43, 1.0],
             ],
             [
-                'id' => 'pb_comercial_edificio',
+                'id' => 'pb_comercial_mercado',
+                'name' => 'Mercado / Galpão Comercial (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'typology' => 'comercial',
+                'architectural_family' => 'comercial_mercado',
+                'floors' => 1,
+                'width_m' => 16.0,
+                'depth_m' => 12.0,
+                'floor_height_m' => 4.8,
+                'roof_type' => 'flat',
+                'wall_color' => [0.80, 0.83, 0.86, 1.0],
+                'roof_color' => [0.32, 0.36, 0.42, 1.0],
+            ],
+            [
+                'id' => 'pb_comercial_escritorio',
                 'name' => 'Edifício Comercial 4 Pavimentos (Prédios Brasil)',
                 'collection' => 'predios-brasil',
                 'typology' => 'comercial',
@@ -307,6 +472,51 @@ class SyncBuilding3DLibraryCommand extends Command
                 'roof_type' => 'flat',
                 'wall_color' => [0.68, 0.76, 0.84, 1.0],
                 'roof_color' => [0.28, 0.32, 0.38, 1.0],
+            ],
+            [
+                'id' => 'pb_hotelaria_hotel',
+                'name' => 'Hotel Regional 5 Pavimentos (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'typology' => 'hotelaria',
+                'architectural_family' => 'hotelaria_hotel',
+                'floors' => 5,
+                'width_m' => 14.0,
+                'depth_m' => 10.0,
+                'floor_height_m' => 3.1,
+                'roof_type' => 'flat',
+                'has_porch' => true,
+                'wall_color' => [0.89, 0.84, 0.74, 1.0],
+                'roof_color' => [0.40, 0.36, 0.32, 1.0],
+            ],
+            [
+                'id' => 'pb_institucional_escola',
+                'name' => 'Escola / Edifício Público Regional (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'typology' => 'institucional',
+                'architectural_family' => 'institucional_escola',
+                'floors' => 2,
+                'width_m' => 15.0,
+                'depth_m' => 9.0,
+                'floor_height_m' => 3.4,
+                'roof_type' => 'pitched',
+                'has_porch' => true,
+                'has_wall_fence' => true,
+                'wall_color' => [0.91, 0.88, 0.78, 1.0],
+                'roof_color' => [0.58, 0.30, 0.24, 1.0],
+            ],
+            [
+                'id' => 'pb_industrial_galpao',
+                'name' => 'Galpão Industrial Metálico (Prédios Brasil)',
+                'collection' => 'predios-brasil',
+                'typology' => 'industrial',
+                'architectural_family' => 'industrial_galpao',
+                'floors' => 1,
+                'width_m' => 18.0,
+                'depth_m' => 12.0,
+                'floor_height_m' => 5.5,
+                'roof_type' => 'pitched',
+                'wall_color' => [0.64, 0.68, 0.72, 1.0],
+                'roof_color' => [0.45, 0.48, 0.52, 1.0],
             ],
             [
                 'id' => 'kc_predio_misto_urbano',
@@ -321,6 +531,20 @@ class SyncBuilding3DLibraryCommand extends Command
                 'roof_type' => 'flat',
                 'wall_color' => [0.84, 0.80, 0.74, 1.0],
                 'roof_color' => [0.34, 0.36, 0.40, 1.0],
+            ],
+            [
+                'id' => 'kc_esquina_comercial_urbana',
+                'name' => 'Bloco Comercial de Esquina (Kit Cidade)',
+                'collection' => 'kit-cidade',
+                'typology' => 'comercial',
+                'architectural_family' => 'comercial_loja',
+                'floors' => 2,
+                'width_m' => 11.0,
+                'depth_m' => 11.0,
+                'floor_height_m' => 3.3,
+                'roof_type' => 'flat',
+                'wall_color' => [0.78, 0.80, 0.84, 1.0],
+                'roof_color' => [0.30, 0.34, 0.38, 1.0],
             ],
         ];
     }

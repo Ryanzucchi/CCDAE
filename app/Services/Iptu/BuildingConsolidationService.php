@@ -124,6 +124,142 @@ class BuildingConsolidationService
         return $stats;
     }
 
+    /**
+     * Consolidação em massa via GDAL/ogr2ogr + SQL espacial PostGIS (ideal para dezenas de milhares de edificações).
+     *
+     * @return array<string, int>
+     */
+    public function consolidateGeoJsonViaOgr2Ogr(string $geojsonPath, string $provider, ?string $release = null, ?int $distritoId = null): array
+    {
+        if (! is_file($geojsonPath) || DB::getDriverName() !== 'pgsql') {
+            return ['processed' => 0, 'created_buildings' => 0, 'matched_auto' => 0, 'matched_review' => 0, 'skipped' => 0];
+        }
+
+        $conn = config('database.connections.'.config('database.default'));
+        $dsn = sprintf(
+            'PG:host=%s port=%s dbname=%s user=%s password=%s',
+            $conn['host'],
+            $conn['port'] ?? 5432,
+            $conn['database'],
+            $conn['username'],
+            $conn['password']
+        );
+
+        $staging = 'iptu.staging_'.uniqid();
+        $result = \Illuminate\Support\Facades\Process::timeout(600)->run([
+            'ogr2ogr', '-f', 'PostgreSQL', $dsn, $geojsonPath,
+            '-nln', $staging, '-overwrite', '-nlt', 'PROMOTE_TO_MULTI', '-t_srs', 'EPSG:4326', '-lco', 'GEOMETRY_NAME=geom',
+        ]);
+
+        if (! $result->successful()) {
+            throw new \RuntimeException('Falha ao importar GeoJSON para PostGIS via ogr2ogr: '.$result->errorOutput());
+        }
+
+        try {
+            return DB::transaction(function () use ($staging, $provider, $release, $distritoId): array {
+                $total = (int) (DB::selectOne("SELECT count(*) AS c FROM {$staging} WHERE geom IS NOT NULL")->c ?? 0);
+
+                // 1. Upsert na tabela independente iptu.building_sources
+                DB::statement(<<<SQL
+                    INSERT INTO iptu.building_sources (provider, source_id, source_release, area_m2, height_m, floors_count, confidence, raw_attributes, geometry, imported_at, created_at, updated_at)
+                    SELECT
+                        ?,
+                        COALESCE(NULLIF(id::text, ''), 'ovt-' || ogc_fid::text),
+                        ?,
+                        ROUND(ST_Area(geom::geography)::numeric, 2),
+                        CASE WHEN height IS NOT NULL AND height::text ~ '^[0-9]+(\\.[0-9]+)?$' THEN height::numeric(8,2) ELSE NULL END,
+                        CASE WHEN num_floors IS NOT NULL AND num_floors::text ~ '^[0-9]+$' THEN num_floors::integer ELSE NULL END,
+                        0.80,
+                        jsonb_build_object('class', class, 'subtype', subtype, 'roof_shape', roof_shape, 'roof_material', roof_material, 'name', primary_name),
+                        ST_Multi(geom),
+                        NOW(), NOW(), NOW()
+                    FROM {$staging}
+                    WHERE geom IS NOT NULL
+                    ON CONFLICT (provider, source_id) DO UPDATE SET
+                        source_release = EXCLUDED.source_release,
+                        area_m2 = EXCLUDED.area_m2,
+                        height_m = EXCLUDED.height_m,
+                        floors_count = EXCLUDED.floors_count,
+                        geometry = EXCLUDED.geometry,
+                        imported_at = NOW(),
+                        updated_at = NOW()
+                SQL, [$provider, $release]);
+
+                // 2. Vincular fontes que intersectam edificações já existentes em iptu.buildings
+                $matched = DB::update(<<<'SQL'
+                    UPDATE iptu.building_sources bs
+                    SET building_id = m.building_id
+                    FROM (
+                        SELECT DISTINCT ON (s.id) s.id AS source_id, b.id AS building_id
+                        FROM iptu.building_sources s
+                        JOIN iptu.buildings b ON b.geometry IS NOT NULL AND ST_Intersects(b.geometry, s.geometry)
+                        WHERE s.provider = ? AND s.building_id IS NULL
+                        ORDER BY s.id, ST_Area(ST_Intersection(b.geometry, s.geometry)::geography) DESC
+                    ) m
+                    WHERE bs.id = m.source_id
+                SQL, [$provider]);
+
+                // 3. Inserir novas edificações ausentes em iptu.buildings
+                $created = DB::insert(<<<'SQL'
+                    INSERT INTO iptu.buildings (
+                        internal_code, distrito_id, external_source_id, footprint_area_m2, perimeter_m,
+                        estimated_height_m, floors_count, typology, architectural_family, roof_shape, roof_material,
+                        data_origin, height_origin, acquired_at, confidence, validation_status, processing_status,
+                        has_3d_model, geometry, created_at, updated_at
+                    )
+                    SELECT
+                        'IPTU-OVE-' || s.id,
+                        ?,
+                        s.source_id,
+                        s.area_m2,
+                        ROUND(ST_Perimeter(s.geometry::geography)::numeric, 2),
+                        COALESCE(s.height_m, COALESCE(s.floors_count, 2) * 3.0, 6.0),
+                        s.floors_count,
+                        COALESCE(s.raw_attributes->>'class', s.raw_attributes->>'subtype', 'residencial'),
+                        CASE
+                            WHEN COALESCE(s.raw_attributes->>'class', '') ILIKE '%industrial%' THEN 'industrial_galpao'
+                            WHEN COALESCE(s.raw_attributes->>'class', '') ILIKE '%commercial%' THEN 'comercial_loja'
+                            WHEN COALESCE(s.floors_count, 1) >= 2 THEN 'residencial_sobrado'
+                            ELSE 'residencial_terrea'
+                        END,
+                        s.raw_attributes->>'roof_shape',
+                        s.raw_attributes->>'roof_material',
+                        ?,
+                        CASE WHEN s.height_m IS NOT NULL THEN ? ELSE 'estimated' END,
+                        NOW(),
+                        0.80,
+                        'pendente',
+                        'pendente',
+                        false,
+                        s.geometry,
+                        NOW(), NOW()
+                    FROM iptu.building_sources s
+                    WHERE s.provider = ? AND s.building_id IS NULL AND s.geometry IS NOT NULL
+                SQL, [$distritoId, $provider, $provider, $provider]);
+
+                // 4. Atualizar building_id nas fontes recém-criadas
+                DB::update(<<<'SQL'
+                    UPDATE iptu.building_sources s
+                    SET building_id = b.id
+                    FROM iptu.buildings b
+                    WHERE s.provider = ? AND s.building_id IS NULL AND b.external_source_id = s.source_id AND b.data_origin = ?
+                SQL, [$provider, $provider]);
+
+                $newCount = (int) (DB::selectOne('SELECT count(*) AS c FROM iptu.buildings WHERE data_origin = ?', [$provider])->c ?? 0);
+
+                return [
+                    'processed' => $total,
+                    'created_buildings' => $newCount,
+                    'matched_auto' => $matched,
+                    'matched_review' => 0,
+                    'skipped' => 0,
+                ];
+            });
+        } finally {
+            DB::statement("DROP TABLE IF EXISTS {$staging}");
+        }
+    }
+
     private function createBuildingFromSource(
         array $item,
         BuildingSource $source,

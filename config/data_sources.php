@@ -22,8 +22,8 @@ return [
         'overture' => [
             'release' => env('IPTU_OVERTURE_RELEASE', '2026-11-18.0'),
             's3_base_url' => env('IPTU_OVERTURE_S3_URL', 's3://overturemaps-us-west-2/release'),
-            'batch_size' => (int) env('IPTU_OVERTURE_BATCH_SIZE', 500),
-            'timeout' => (int) env('IPTU_OVERTURE_TIMEOUT', 300),
+            'batch_size' => (int) env('IPTU_OVERTURE_BATCH_SIZE', 60000),
+            'timeout' => (int) env('IPTU_OVERTURE_TIMEOUT', 600),
         ],
         'microsoft' => [
             'index_url' => env('IPTU_MICROSOFT_INDEX_URL', 'https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv'),

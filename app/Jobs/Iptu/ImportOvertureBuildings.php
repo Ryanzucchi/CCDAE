@@ -48,18 +48,29 @@ class ImportOvertureBuildings implements ShouldQueue
         ]);
 
         try {
-            $items = $source->fetchByBbox($this->bbox, [
-                'release' => $this->release,
-                'limit' => $this->batchSize,
-                'source_path' => $this->sourcePath,
-            ]);
-
-            $tracker->update(['total_items' => count($items)]);
-
-            $stats = $consolidation->consolidate($items, $this->distritoId, $this->dryRun);
+            if (! $this->dryRun && ! $this->sourcePath && \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql') {
+                $exported = $source->exportToGeoJson($this->bbox, [
+                    'release' => $this->release,
+                    'limit' => $this->batchSize,
+                ]);
+                try {
+                    $stats = $consolidation->consolidateGeoJsonViaOgr2Ogr($exported['geojson_path'], 'overture', $exported['release'], $this->distritoId);
+                } finally {
+                    @unlink($exported['geojson_path']);
+                }
+            } else {
+                $items = $source->fetchByBbox($this->bbox, [
+                    'release' => $this->release,
+                    'limit' => $this->batchSize,
+                    'source_path' => $this->sourcePath,
+                ]);
+                $tracker->update(['total_items' => count($items)]);
+                $stats = $consolidation->consolidate($items, $this->distritoId, $this->dryRun);
+            }
 
             $tracker->update([
                 'status' => 'concluido',
+                'total_items' => $stats['processed'],
                 'processed_items' => $stats['processed'],
                 'failed_items' => $stats['skipped'],
                 'finished_at' => now(),

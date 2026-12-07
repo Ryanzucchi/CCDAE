@@ -14,7 +14,7 @@ class SyncOvertureCommand extends Command
         {--bbox= : Bounding box minLng,minLat,maxLng,maxLat}
         {--distrito= : ID do distrito de referência}
         {--release= : Release do Overture Maps}
-        {--batch=500 : Limite de edificações por lote}
+        {--batch=60000 : Limite de edificações por lote}
         {--source= : Caminho local de GeoJSON para importação offline}
         {--queue : Despacha para a fila assíncrona iptu-geo}
         {--dry-run : Simula sem persistir alterações}';
@@ -33,6 +33,18 @@ class SyncOvertureCommand extends Command
         if ($this->option('queue')) {
             ImportOvertureBuildings::dispatch($bbox, $distritoId, $release, $batch, $sourcePath, $dryRun);
             $this->info('Job ImportOvertureBuildings despachado para a fila iptu-geo.');
+
+            return self::SUCCESS;
+        }
+
+        if (! $dryRun && ! $sourcePath && \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql') {
+            $exported = $source->exportToGeoJson($bbox, ['release' => $release, 'limit' => $batch]);
+            try {
+                $stats = $consolidation->consolidateGeoJsonViaOgr2Ogr($exported['geojson_path'], 'overture', $exported['release'], $distritoId);
+            } finally {
+                @unlink($exported['geojson_path']);
+            }
+            $this->table(array_keys($stats), [array_values($stats)]);
 
             return self::SUCCESS;
         }

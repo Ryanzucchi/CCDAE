@@ -52,6 +52,31 @@ class OvertureBuildingSource implements IptuBuildingSourceInterface
         }
     }
 
+    /**
+     * Exporta Overture GeoParquet via DuckDB para GeoJSON e importa em massa no PostGIS via GDAL/ogr2ogr.
+     *
+     * @return array{geojson_path: string, release: string}
+     */
+    public function exportToGeoJson(array $bbox, array $options = []): array
+    {
+        $release = (string) ($options['release'] ?? config('data_sources.iptu.overture.release', '2026-11-18.0'));
+        $limit = (int) ($options['limit'] ?? config('data_sources.iptu.overture.batch_size', 60000));
+        $duckdb = (string) config('data_sources.iptu.duckdb_binary', 'duckdb');
+        $tempFile = storage_path('app/iptu/overture_'.uniqid().'.geojson');
+        if (! is_dir(dirname($tempFile))) {
+            mkdir(dirname($tempFile), 0775, true);
+        }
+
+        $sql = $this->buildDuckDbQuery($bbox, $release, $limit, $tempFile);
+        $timeout = (int) config('data_sources.iptu.overture.timeout', 600);
+        $result = Process::timeout($timeout)->run([$duckdb, '-c', $sql]);
+        if (! $result->successful()) {
+            throw new RuntimeException('Falha ao consultar Overture Maps via DuckDB: '.$result->errorOutput());
+        }
+
+        return ['geojson_path' => $tempFile, 'release' => $release];
+    }
+
     public function buildDuckDbQuery(array $bbox, string $release, int $limit, string $outputGeoJsonPath): string
     {
         [$minLng, $minLat, $maxLng, $maxLat] = array_map('floatval', $bbox);

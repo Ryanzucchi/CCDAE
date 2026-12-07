@@ -34,13 +34,13 @@ class OperacoesIptu extends Page implements HasTable
 
     protected string $view = 'filament.iptu.pages.operacoes-iptu';
 
-    public string $bbox = '-57.70,-16.10,-57.64,-16.04';
+    public string $bbox = '-57.76,-16.15,-57.61,-15.99';
 
     public ?int $distritoId = null;
 
     public string $imageryProvider = 'openaerialmap';
 
-    public int $batchLimit = 250;
+    public int $batchLimit = 60000;
 
     public function getDistritosProperty(): array
     {

@@ -15,30 +15,46 @@
         .iptu-base-switch {
             position: absolute; top: 12px; left: 12px; z-index: 10;
             display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px;
-            background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
-            backdrop-filter: blur(8px); box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+            background: rgba(255, 255, 255, 0.92); border: 1px solid rgba(148, 163, 184, 0.45);
+            backdrop-filter: blur(8px); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+        }
+        .dark .iptu-base-switch {
+            background: rgba(15, 23, 42, 0.88); border-color: rgba(100, 116, 139, 0.45);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
         }
         .iptu-base-btn {
             padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
-            color: #cbd5e1; background: transparent; border: none; cursor: pointer; transition: all 0.15s;
+            color: #334155; background: transparent; border: none; cursor: pointer; transition: all 0.15s;
         }
+        .dark .iptu-base-btn { color: #cbd5e1; }
+        .iptu-base-btn:hover { background: rgba(148, 163, 184, 0.18); }
         .iptu-base-btn.is-active { background: #10b981; color: #ffffff; }
         .iptu-map-hud {
             position: absolute; bottom: 12px; left: 12px; z-index: 10;
             padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
             font-variant-numeric: tabular-nums;
-            background: rgba(15, 23, 42, 0.85); color: #e2e8f0;
-            border: 1px solid rgba(148, 163, 184, 0.35); backdrop-filter: blur(8px);
+            background: rgba(255, 255, 255, 0.92); color: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.45); backdrop-filter: blur(8px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+        }
+        .dark .iptu-map-hud {
+            background: rgba(15, 23, 42, 0.88); color: #e2e8f0; border-color: rgba(100, 116, 139, 0.45);
         }
         .iptu-calibrate-bar {
-            display: none; align-items: center; flex-wrap: wrap; gap: 10px;
-            margin-top: 12px; padding: 10px 14px; border-radius: 10px;
-            background: rgba(15, 23, 42, 0.92); color: #f8fafc; font-size: 13px;
-            border: 1px solid rgba(250, 204, 21, 0.5);
+            display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+            margin-top: 14px; padding: 12px 16px; border-radius: 10px;
+            background: #fffbeb; color: #78350f; font-size: 13px;
+            border: 1px solid #fcd34d;
         }
+        .dark .iptu-calibrate-bar {
+            background: rgba(15, 23, 42, 0.92); color: #f8fafc; border-color: rgba(250, 204, 21, 0.5);
+        }
+        .iptu-calibrate-status { font-weight: 600; color: #b45309; }
+        .dark .iptu-calibrate-status { color: #fde047; }
         .iptu-calibrate-bar.is-open { display: flex; }
         #iptu-buildings-map { height: 70vh; min-height: 540px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.35); }
-        #iptu-three-viewer { height: 320px; width: 100%; border-radius: 10px; overflow: hidden; background: #090f1d; border: 1px solid rgba(148, 163, 184, 0.35); }
+        #iptu-three-viewer { height: 320px; width: 100%; border-radius: 10px; overflow: hidden; background: #f1f5f9; border: 1px solid rgba(148, 163, 184, 0.35); }
+        .dark #iptu-three-viewer { background: #090f1d; }
     </style>
 
     <x-filament::section>
@@ -105,38 +121,42 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </div>
-            <div style="display:flex; gap:16px; align-items:center; padding-bottom: 6px;">
-                <label style="display:flex; align-items:center; gap:6px; font-size:14px;">
+            <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; padding-bottom: 4px;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500;">
                     <input type="checkbox" id="iptu-toggle-3d" checked>
                     <span>Extrusão 3D</span>
                 </label>
-                <label style="display:flex; align-items:center; gap:6px; font-size:14px;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500;">
                     <input type="checkbox" id="iptu-toggle-properties" checked>
                     <span>Lotes</span>
                 </label>
-                <button type="button" id="iptu-open-calibrate" style="padding:6px 12px; border-radius:8px; background:#f59e0b; color:#0f172a; font-size:12px; font-weight:700; cursor:pointer; border:none;">
+                <x-filament::button type="button" id="iptu-open-calibrate" color="warning" size="sm" icon="heroicon-o-adjustments-horizontal">
                     Calibrar Offset
-                </button>
+                </x-filament::button>
             </div>
         </div>
         <div id="iptu-calibrate-bar" class="iptu-calibrate-bar">
-            <span id="iptu-calibrate-status" style="font-weight:600; color:#fde047;">
+            <span id="iptu-calibrate-status" class="iptu-calibrate-status">
                 Passo 1: Clique no canto de um polígono desenhado.
             </span>
-            <select id="iptu-calibrate-provider" style="padding:4px 8px; border-radius:6px; background:#1e293b; color:#fff; border:1px solid #475569; font-size:12px;">
-                <option value="all">Todas as fontes automáticas</option>
-                <option value="overture">Somente Overture</option>
-                <option value="osm">Somente OSM</option>
-            </select>
-            <button type="button" id="iptu-calibrate-apply-bbox" disabled style="padding:5px 10px; border-radius:6px; background:#0ea5e9; color:#fff; font-weight:600; font-size:12px; cursor:pointer; opacity:0.5;">
-                Aplicar na Área Visível
-            </button>
-            <button type="button" id="iptu-calibrate-apply-all" disabled style="padding:5px 10px; border-radius:6px; background:#10b981; color:#fff; font-weight:600; font-size:12px; cursor:pointer; opacity:0.5;">
-                Aplicar em Toda a Cidade
-            </button>
-            <button type="button" id="iptu-calibrate-cancel" style="padding:5px 10px; border-radius:6px; background:#475569; color:#fff; font-size:12px; cursor:pointer;">
-                Cancelar
-            </button>
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-calibrate-provider">
+                        <option value="all">Todas as fontes automáticas</option>
+                        <option value="overture">Somente Overture</option>
+                        <option value="osm">Somente OSM</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+                <x-filament::button type="button" id="iptu-calibrate-apply-bbox" disabled color="info" size="sm" style="opacity:0.5;">
+                    Aplicar na Área Visível
+                </x-filament::button>
+                <x-filament::button type="button" id="iptu-calibrate-apply-all" disabled color="success" size="sm" style="opacity:0.5;">
+                    Aplicar em Toda a Cidade
+                </x-filament::button>
+                <x-filament::button type="button" id="iptu-calibrate-cancel" color="gray" size="sm">
+                    Cancelar
+                </x-filament::button>
+            </div>
         </div>
     </x-filament::section>
 

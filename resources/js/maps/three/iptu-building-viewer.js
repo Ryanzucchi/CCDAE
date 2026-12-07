@@ -15,8 +15,9 @@ export class IptuBuildingViewer {
         const width = this.container.clientWidth || 360;
         const height = this.container.clientHeight || 288;
 
+        const isDark = document.documentElement.classList.contains('dark');
         this.scene = new THREE.Scene();
-        this.scene.background = new THREE.Color(0x090f1d);
+        this.scene.background = new THREE.Color(isDark ? 0x090f1d : 0xf1f5f9);
 
         this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
         this.camera.position.set(18, 16, 18);
@@ -31,11 +32,11 @@ export class IptuBuildingViewer {
             this.controls.enableDamping = true;
         }
 
-        this.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
+        this.scene.add(new THREE.HemisphereLight(0xffffff, isDark ? 0x334155 : 0x94a3b8, 1.1));
         const sun = new THREE.DirectionalLight(0xffffff, 1.2);
         sun.position.set(20, 30, 15);
         this.scene.add(sun);
-        this.scene.add(new THREE.GridHelper(40, 20, 0x334155, 0x1e293b));
+        this.scene.add(new THREE.GridHelper(40, 20, isDark ? 0x334155 : 0x94a3b8, isDark ? 0x1e293b : 0xcbd5e1));
 
         const animate = () => {
             this.frameId = requestAnimationFrame(animate);

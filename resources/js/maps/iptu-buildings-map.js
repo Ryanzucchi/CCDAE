@@ -139,6 +139,19 @@ function initIptuBuildingsMap() {
             },
         });
 
+        map.addSource('iptu-selected-building', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+            id: 'iptu-selected-building-line',
+            type: 'line',
+            source: 'iptu-selected-building',
+            paint: { 'line-color': '#facc15', 'line-width': 3.5 },
+        });
+
+        let activePopup = null;
+
         ['iptu-buildings-fill', 'iptu-buildings-3d'].forEach((layerId) => {
             map.on('click', layerId, async (event) => {
                 const feature = event.features?.[0];
@@ -152,16 +165,46 @@ function initIptuBuildingsMap() {
                     const res = await fetch(`/api/iptu/buildings/${id}`, { headers: { Accept: 'application/json' } });
                     const data = await res.json();
                     const b = data.building;
+                    const loc = data.location || {};
                     if (!b || !detailEl) return;
+
+                    if (b.geometry_geojson) {
+                        map.getSource('iptu-selected-building')?.setData({
+                            type: 'FeatureCollection',
+                            features: [{ type: 'Feature', geometry: b.geometry_geojson, properties: {} }],
+                        });
+                    }
+
+                    const latText = loc.lat ? Number(loc.lat).toFixed(6) : event.lngLat.lat.toFixed(6);
+                    const lngText = loc.lng ? Number(loc.lng).toFixed(6) : event.lngLat.lng.toFixed(6);
+                    const localText = [b.address, b.neighborhood, loc.distrito ? `Distrito ${loc.distrito}` : null, loc.cidade].filter(Boolean).join(' · ') || 'Sem endereço cadastrado';
+
+                    if (activePopup) activePopup.remove();
+                    activePopup = new maplibregl.Popup({ maxWidth: '300px' })
+                        .setLngLat(event.lngLat)
+                        .setHTML(`
+                            <div style="font-size:12px; line-height:1.45; color:#0f172a;">
+                                <div style="font-weight:700; margin-bottom:4px;">${b.internal_code}</div>
+                                <div><strong>Local:</strong> ${localText}</div>
+                                <div><strong>Coordenadas:</strong> ${latText}, ${lngText}</div>
+                                <div><strong>Área / Altura:</strong> ${b.footprint_area_m2 ?? '-'} m² · ${b.estimated_height_m ?? '-'} m</div>
+                                <div><strong>Origem:</strong> ${b.data_origin}</div>
+                            </div>
+                        `)
+                        .addTo(map);
 
                     detailEl.innerHTML = `
                         <div class="space-y-1 text-xs">
                             <div><strong>Código:</strong> ${b.internal_code}</div>
-                            <div><strong>Bairro:</strong> ${b.neighborhood ?? 'N/I'}</div>
+                            <div><strong>Localização:</strong> ${localText}</div>
+                            <div><strong>Coordenadas:</strong> ${latText}, ${lngText}</div>
                             <div><strong>Tipologia:</strong> ${b.typology ?? 'N/I'} (${b.architectural_family ?? '-'})</div>
                             <div><strong>Área / Altura:</strong> ${b.footprint_area_m2 ?? '-'} m² · ${b.estimated_height_m ?? '-'} m (${b.floors_count ?? '-'} pav.)</div>
                             <div><strong>Origem / Confiança:</strong> ${b.data_origin} (${b.confidence ?? '-'})</div>
                             <div><strong>Validação:</strong> ${b.validation_status}</div>
+                            <div style="padding-top:6px;">
+                                <a href="/iptu/edificacoes/${b.id}/edit" style="color:#10b981; font-weight:600; text-decoration:underline;">Editar / Corrigir Casa →</a>
+                            </div>
                         </div>
                     `;
 
@@ -177,6 +220,17 @@ function initIptuBuildingsMap() {
             map.on('mouseenter', layerId, () => { map.getCanvas().style.cursor = 'pointer'; });
             map.on('mouseleave', layerId, () => { map.getCanvas().style.cursor = ''; });
         });
+    });
+
+    window.addEventListener('iptu-building-created', (event) => {
+        const detail = event.detail?.[0] || event.detail || {};
+        const src = map.getSource('iptu-buildings');
+        if (src && src.setUrl) {
+            src.setUrl(`${martinTilejsonUrl(martinBase, 'iptu_buildings')}&t=${Date.now()}`);
+        }
+        if (detail.lng && detail.lat) {
+            map.flyTo({ center: [Number(detail.lng), Number(detail.lat)], zoom: 18, essential: true });
+        }
     });
 
     document.getElementById('iptu-filter-distrito')?.addEventListener('change', (e) => {

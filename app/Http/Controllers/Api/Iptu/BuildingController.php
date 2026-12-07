@@ -31,17 +31,39 @@ class BuildingController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $select = ['*'];
-        $query = Building::query()->with(['property', 'sources', 'matches', 'model3d.versions', 'detections', 'validations.user:id,name']);
+        $query = Building::query()->with(['property', 'distrito:id,nome,cidade', 'sources', 'matches', 'model3d.versions', 'detections', 'validations.user:id,name']);
 
         if (DB::getDriverName() === 'pgsql') {
-            $query->select($select)->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson');
+            $query->select(['*'])
+                ->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson')
+                ->selectRaw('ST_Y(ST_Centroid(geometry)) AS centroid_lat')
+                ->selectRaw('ST_X(ST_Centroid(geometry)) AS centroid_lng');
         }
 
         $building = $query->findOrFail($id);
 
+        $distritoNome = $building->distrito?->nome;
+        $cidade = $building->distrito?->cidade;
+
+        if (! $distritoNome && DB::getDriverName() === 'pgsql' && $building->geometry_geojson) {
+            $spatialDistrict = DB::selectOne(
+                'SELECT d.nome, d.cidade FROM geo.distritos d, iptu.buildings b WHERE b.id = ? AND d.geom IS NOT NULL AND b.geometry IS NOT NULL AND ST_Intersects(d.geom, ST_Centroid(b.geometry)) LIMIT 1',
+                [$building->id]
+            );
+            if ($spatialDistrict) {
+                $distritoNome = $spatialDistrict->nome;
+                $cidade = $spatialDistrict->cidade;
+            }
+        }
+
         return response()->json([
             'building' => $building,
+            'location' => [
+                'distrito' => $distritoNome,
+                'cidade' => $cidade,
+                'lat' => $building->centroid_lat ?? null,
+                'lng' => $building->centroid_lng ?? null,
+            ],
             'activities' => $building->activities()->latest()->limit(20)->get(['id', 'description', 'event', 'properties', 'causer_id', 'created_at']),
         ]);
     }

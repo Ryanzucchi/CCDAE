@@ -54,6 +54,13 @@ function initIptuBuildingsMap() {
     const applyBaseLayer = (mode) => {
         if (map.getLayer('iptu-satellite-base')) map.removeLayer('iptu-satellite-base');
         if (map.getSource('iptu-satellite-base')) map.removeSource('iptu-satellite-base');
+
+        const baseSelect = document.getElementById('iptu-base-layer');
+        if (baseSelect && baseSelect.value !== mode) baseSelect.value = mode;
+        document.querySelectorAll('[data-base-mode]').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.baseMode === mode);
+        });
+
         if (mode !== 'satellite') return;
 
         map.addSource('iptu-satellite-base', {
@@ -77,6 +84,9 @@ function initIptuBuildingsMap() {
             applyBaseLayer(baseSelect.value);
             baseSelect.addEventListener('change', (e) => applyBaseLayer(e.target.value));
         }
+        document.querySelectorAll('[data-base-mode]').forEach((btn) => {
+            btn.addEventListener('click', () => applyBaseLayer(btn.dataset.baseMode));
+        });
 
         if (container.dataset.terrainEnabled === 'true' && container.dataset.terrainTileUrl) {
             map.addSource('iptu-terrain-dem', {

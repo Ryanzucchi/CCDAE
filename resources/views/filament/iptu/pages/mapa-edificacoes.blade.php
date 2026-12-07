@@ -11,6 +11,18 @@
         @media (min-width: 1024px) {
             .iptu-workspace-grid { grid-template-columns: 2fr 1fr; }
         }
+        .iptu-map-wrapper { position: relative; }
+        .iptu-base-switch {
+            position: absolute; top: 12px; left: 12px; z-index: 10;
+            display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px;
+            background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.35);
+            backdrop-filter: blur(8px); box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+        }
+        .iptu-base-btn {
+            padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
+            color: #cbd5e1; background: transparent; border: none; cursor: pointer; transition: all 0.15s;
+        }
+        .iptu-base-btn.is-active { background: #10b981; color: #ffffff; }
         #iptu-buildings-map { height: 70vh; min-height: 540px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.35); }
         #iptu-three-viewer { height: 320px; width: 100%; border-radius: 10px; overflow: hidden; background: #090f1d; border: 1px solid rgba(148, 163, 184, 0.35); }
     </style>
@@ -93,7 +105,11 @@
     </x-filament::section>
 
     <div class="iptu-workspace-grid">
-        <div>
+        <div class="iptu-map-wrapper">
+            <div class="iptu-base-switch" role="group" aria-label="Alternar visão do mapa">
+                <button type="button" class="iptu-base-btn" data-base-mode="osm">Mapa Normal</button>
+                <button type="button" class="iptu-base-btn is-active" data-base-mode="satellite">Satélite (Superzoom)</button>
+            </div>
             <div
                 id="iptu-buildings-map"
                 data-center-lat="{{ $this->mapCenter['lat'] }}"

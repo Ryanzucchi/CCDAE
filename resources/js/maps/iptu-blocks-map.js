@@ -237,7 +237,7 @@ function initQuadrasMap(container) {
 
             const selectedBox = document.getElementById('quadras-selected-details');
             if (selectedBox) {
-                selectedBox.classList.remove('hidden');
+                selectedBox.style.display = 'block';
                 const setText = (id, text) => {
                     const el = document.getElementById(id);
                     if (el) el.textContent = text;

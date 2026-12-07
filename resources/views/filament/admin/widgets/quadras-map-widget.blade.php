@@ -6,20 +6,17 @@
     @endphp
 
     <x-filament::section>
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div style="margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
             <div>
-                <h2 class="text-base font-bold text-gray-900 dark:text-white">Mapa de Quadras Urbanas (IPTU)</h2>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+                <h2 style="font-size: 16px; font-weight: 700; margin: 0;">Mapa de Quadras Urbanas (IPTU)</h2>
+                <p style="font-size: 12px; color: #64748b; margin: 2px 0 0;">
                     {{ number_format($summary['total_blocks'], 0, ',', '.') }} quadras mapeadas ·
                     {{ number_format($summary['total_buildings'], 0, ',', '.') }} edificações vinculadas
                 </p>
             </div>
-            <a
-                href="/iptu/mapa-quadras"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-500"
-            >
+            <x-filament::button tag="a" href="/iptu/mapa-quadras" size="sm" color="primary">
                 Abrir Mapa Completo
-            </a>
+            </x-filament::button>
         </div>
 
         <div
@@ -27,8 +24,8 @@
             id="admin-quadras-widget-map"
             data-quadras-map="true"
             data-show-buildings="false"
-            class="ccdae-map-surface w-full rounded-lg border border-gray-200 dark:border-gray-800"
-            style="width: 100%; height: 420px;"
+            class="ccdae-map-surface"
+            style="width: 100%; height: 420px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.35);"
             data-center-lng="{{ config('maps.center.longitude', -57.6789) }}"
             data-center-lat="{{ config('maps.center.latitude', -16.0714) }}"
             data-zoom="13.2"

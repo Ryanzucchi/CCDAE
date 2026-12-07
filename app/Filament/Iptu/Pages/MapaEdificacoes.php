@@ -308,17 +308,33 @@ class MapaEdificacoes extends Page
 
     public function getAcquisitionsProperty(): array
     {
+        $titilerBase = rtrim((string) config('data_sources.iptu.imagery.titiler_url', '/titiler'), '/');
+
         return ImageryAcquisition::query()
-            ->with('source:id,name,code')
-            ->where('status', 'concluido')
-            ->latest('captured_at')
-            ->limit(20)
+            ->with(['source:id,name,code', 'assets'])
+            ->whereIn('status', ['concluido', 'catalogada'])
+            ->latest('id')
+            ->limit(30)
             ->get()
-            ->map(fn ($a) => [
-                'id' => $a->id,
-                'label' => ($a->source?->name ?? 'Imagem').' — '.($a->captured_at?->format('d/m/Y') ?? 's/d'),
-                'titiler_url' => $a->assets()->where('role', 'cog')->value('titiler_url'),
-            ])
+            ->map(function ($a) use ($titilerBase) {
+                $cogAsset = $a->assets->firstWhere('role', 'cog');
+                $url = $cogAsset?->titiler_url;
+                if (! $url) {
+                    $downloadUrl = data_get($a->metadata, 'download_url');
+                    if ($downloadUrl) {
+                        $url = "{$titilerBase}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=".urlencode($downloadUrl);
+                    }
+                }
+
+                return [
+                    'id' => $a->id,
+                    'label' => '#'.$a->id.' '.($a->source?->name ?? 'Imagem').' ('.($a->sensor ?? '-').')',
+                    'titiler_url' => $url,
+                    'bbox' => $a->bbox,
+                ];
+            })
+            ->filter(fn ($item) => ! empty($item['titiler_url']))
+            ->values()
             ->all();
     }
 }

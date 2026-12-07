@@ -60,9 +60,12 @@
                     <x-filament::input.select id="iptu-imagery-layer">
                         <option value="">Somente Mapa Base</option>
                         @foreach ($this->acquisitions as $acq)
-                            @if (! empty($acq['titiler_url']))
-                                <option value="{{ $acq['titiler_url'] }}">{{ $acq['label'] }}</option>
-                            @endif
+                            <option
+                                value="{{ $acq['titiler_url'] }}"
+                                data-acq-id="{{ $acq['id'] }}"
+                                data-bbox='@json($acq['bbox'])'
+                                @selected((string) request('imagery_id') === (string) $acq['id'])
+                            >{{ $acq['label'] }}</option>
                         @endforeach
                     </x-filament::input.select>
                 </x-filament::input.wrapper>

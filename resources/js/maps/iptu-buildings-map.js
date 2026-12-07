@@ -256,8 +256,8 @@ function initIptuBuildingsMap() {
         }
     });
 
-    document.getElementById('iptu-imagery-layer')?.addEventListener('change', (e) => {
-        const url = e.target.value;
+    const applyImageryLayer = (selectEl) => {
+        const url = selectEl?.value;
         if (map.getLayer('iptu-cog-raster')) map.removeLayer('iptu-cog-raster');
         if (map.getSource('iptu-cog-raster')) map.removeSource('iptu-cog-raster');
         if (!url) return;
@@ -271,8 +271,28 @@ function initIptuBuildingsMap() {
             id: 'iptu-cog-raster',
             type: 'raster',
             source: 'iptu-cog-raster',
-            paint: { 'raster-opacity': 0.85 },
-        }, 'iptu-properties-outline');
+            paint: { 'raster-opacity': 0.9 },
+        }, 'iptu-distritos-outline');
+
+        const selectedOption = selectEl.selectedOptions?.[0];
+        const bboxRaw = selectedOption?.dataset?.bbox;
+        if (bboxRaw) {
+            try {
+                const bbox = JSON.parse(bboxRaw);
+                if (Array.isArray(bbox) && bbox.length === 4) {
+                    map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 40, duration: 900 });
+                }
+            } catch {}
+        }
+    };
+
+    const imagerySelect = document.getElementById('iptu-imagery-layer');
+    imagerySelect?.addEventListener('change', (e) => applyImageryLayer(e.target));
+
+    map.on('load', () => {
+        if (imagerySelect && imagerySelect.value) {
+            applyImageryLayer(imagerySelect);
+        }
     });
 }
 

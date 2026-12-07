@@ -5,6 +5,7 @@ namespace App\Filament\Iptu\Resources\ImageryAcquisitions;
 use App\Filament\Iptu\Resources\ImageryAcquisitions\Pages\ListImageryAcquisitions;
 use App\Models\Iptu\ImageryAcquisition;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -30,13 +31,30 @@ class ImageryAcquisitionResource extends Resource
     {
         return $table
             ->columns([
+                TextColumn::make('id')->label('#')->sortable(),
                 TextColumn::make('source.name')->label('Provedor')->searchable(),
                 TextColumn::make('sensor')->label('Sensor / Equipamento')->searchable(),
                 TextColumn::make('captured_at')->label('Captura')->dateTime('d/m/Y H:i')->sortable(),
-                TextColumn::make('spatial_resolution_m')->label('Resolução (m)')->numeric(2),
+                TextColumn::make('spatial_resolution_m')->label('Resolução (m)')->numeric(3),
                 TextColumn::make('cloud_cover_pct')->label('Nuvens (%)')->numeric(1),
                 TextColumn::make('license')->label('Licença')->limit(25),
                 TextColumn::make('status')->label('Status')->badge(),
+            ])
+            ->recordActions([
+                Action::make('preview')
+                    ->label('Ver Imagem')
+                    ->icon('heroicon-o-eye')
+                    ->color('primary')
+                    ->modalHeading(fn (ImageryAcquisition $record): string => 'Imagem #'.$record->id.' — '.($record->source?->name ?? 'Provedor'))
+                    ->modalWidth('4xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Fechar')
+                    ->modalContent(fn (ImageryAcquisition $record) => view('filament.iptu.components.imagery-preview-modal', ['record' => $record])),
+                Action::make('open_map')
+                    ->label('Ver no Mapa')
+                    ->icon('heroicon-o-map')
+                    ->color('success')
+                    ->url(fn (ImageryAcquisition $record): string => url('/iptu/mapa-edificacoes?imagery_id='.$record->id)),
             ]);
     }
 

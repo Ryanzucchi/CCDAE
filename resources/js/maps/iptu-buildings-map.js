@@ -321,11 +321,25 @@ function initIptuBuildingsMap() {
         if (map.getSource('iptu-cog-raster')) map.removeSource('iptu-cog-raster');
         if (!url) return;
 
-        map.addSource('iptu-cog-raster', {
+        const selectedOption = selectEl.selectedOptions?.[0];
+        let bbox = null;
+        if (selectedOption?.dataset?.bbox) {
+            try {
+                const parsed = JSON.parse(selectedOption.dataset.bbox);
+                if (Array.isArray(parsed) && parsed.length === 4) bbox = parsed.map(Number);
+            } catch {}
+        }
+
+        const sourceDef = {
             type: 'raster',
             tiles: [url],
             tileSize: 256,
-        });
+            minzoom: 12,
+            maxzoom: 19,
+        };
+        if (bbox) sourceDef.bounds = bbox;
+
+        map.addSource('iptu-cog-raster', sourceDef);
         map.addLayer({
             id: 'iptu-cog-raster',
             type: 'raster',
@@ -333,15 +347,8 @@ function initIptuBuildingsMap() {
             paint: { 'raster-opacity': 0.9 },
         }, 'iptu-distritos-outline');
 
-        const selectedOption = selectEl.selectedOptions?.[0];
-        const bboxRaw = selectedOption?.dataset?.bbox;
-        if (bboxRaw) {
-            try {
-                const bbox = JSON.parse(bboxRaw);
-                if (Array.isArray(bbox) && bbox.length === 4) {
-                    map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 40, duration: 900 });
-                }
-            } catch {}
+        if (bbox) {
+            map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], { padding: 40, duration: 900 });
         }
     };
 

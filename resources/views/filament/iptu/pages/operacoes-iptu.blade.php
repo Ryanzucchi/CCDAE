@@ -54,6 +54,9 @@
             <x-filament::button wire:click="reconstructBatch" icon="heroicon-o-cube" color="success">
                 Reconstruir 3D em Lote (GLB)
             </x-filament::button>
+            <x-filament::button wire:click="generateBlocks" icon="heroicon-o-squares-2x2" color="primary">
+                Quadrizar Cidade (Gerar Quadras)
+            </x-filament::button>
         </div>
     </x-filament::section>
 

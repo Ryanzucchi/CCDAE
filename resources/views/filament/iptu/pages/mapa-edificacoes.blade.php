@@ -131,6 +131,10 @@
                     <input type="checkbox" id="iptu-toggle-properties" checked>
                     <span>Lotes</span>
                 </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500;">
+                    <input type="checkbox" id="iptu-toggle-blocks" checked>
+                    <span>Quadras</span>
+                </label>
                 <x-filament::button type="button" id="iptu-open-calibrate" color="warning" size="sm" icon="heroicon-o-adjustments-horizontal">
                     Calibrar Offset
                 </x-filament::button>

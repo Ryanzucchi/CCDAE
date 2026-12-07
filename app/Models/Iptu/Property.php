@@ -35,6 +35,11 @@ class Property extends Model
         return $this->belongsTo(Distrito::class);
     }
 
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(Block::class);
+    }
+
     public function buildings(): HasMany
     {
         return $this->hasMany(Building::class);

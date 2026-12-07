@@ -43,6 +43,11 @@ class Building extends Model
         return $this->belongsTo(Property::class);
     }
 
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(Block::class);
+    }
+
     public function distrito(): BelongsTo
     {
         return $this->belongsTo(Distrito::class);

@@ -9,6 +9,7 @@ use App\Jobs\Iptu\ReconstructBuildingsBatch;
 use App\Models\Distrito;
 use App\Models\Iptu\ReconstructionJob;
 use App\Services\Geo\BoundingBox;
+use App\Services\Iptu\BlockGeneratorService;
 use App\Services\Iptu\BuildingConsolidationService;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -72,6 +73,15 @@ class OperacoesIptu extends Page implements HasTable
     {
         ReconstructBuildingsBatch::dispatch($this->distritoId, $this->batchLimit, true, auth()->id());
         Notification::make()->title('Reconstrução procedural 3D em lote enfileirada (iptu-3d).')->success()->send();
+    }
+
+    public function generateBlocks(BlockGeneratorService $generator): void
+    {
+        $stats = $generator->generateFromStreets();
+        Notification::make()
+            ->title("Quadrização concluída: {$stats['blocks']} quadras geradas e {$stats['linked_buildings']} edificações vinculadas.")
+            ->success()
+            ->send();
     }
 
     public function importLocalOsm(BuildingConsolidationService $consolidation): void

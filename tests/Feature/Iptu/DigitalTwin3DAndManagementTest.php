@@ -113,7 +113,7 @@ class DigitalTwin3DAndManagementTest extends TestCase
     {
         $user = User::factory()->create();
 
-        foreach (['/iptu', '/iptu/mapa-edificacoes', '/iptu/edificacoes', '/iptu/imoveis', '/iptu/imagens', '/iptu/deteccoes', '/iptu/operacoes-iptu'] as $uri) {
+        foreach (['/iptu', '/iptu/mapa-edificacoes', '/iptu/edificacoes', '/iptu/imoveis', '/iptu/quadras', '/iptu/imagens', '/iptu/deteccoes', '/iptu/operacoes-iptu'] as $uri) {
             $this->actingAs($user)->get($uri)->assertOk();
         }
     }

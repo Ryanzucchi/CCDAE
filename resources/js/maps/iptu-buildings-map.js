@@ -133,6 +133,10 @@ function initIptuBuildingsMap() {
             type: 'vector',
             url: martinTilejsonUrl(martinBase, 'distritos'),
         });
+        map.addSource('iptu-blocks', {
+            type: 'vector',
+            url: martinTilejsonUrl(martinBase, 'iptu_blocks'),
+        });
         map.addSource('iptu-properties', {
             type: 'vector',
             url: martinTilejsonUrl(martinBase, 'iptu_properties'),
@@ -151,6 +155,29 @@ function initIptuBuildingsMap() {
                 'line-color': '#10b981',
                 'line-width': 1.5,
                 'line-opacity': 0.55,
+            },
+        });
+
+        map.addLayer({
+            id: 'iptu-blocks-fill',
+            type: 'fill',
+            source: 'iptu-blocks',
+            'source-layer': 'iptu_blocks',
+            paint: {
+                'fill-color': '#f59e0b',
+                'fill-opacity': 0.08,
+            },
+        });
+
+        map.addLayer({
+            id: 'iptu-blocks-outline',
+            type: 'line',
+            source: 'iptu-blocks',
+            'source-layer': 'iptu_blocks',
+            paint: {
+                'line-color': '#f59e0b',
+                'line-width': 1.6,
+                'line-opacity': 0.75,
             },
         });
 
@@ -470,6 +497,13 @@ function initIptuBuildingsMap() {
         if (map.getLayer('iptu-properties-outline')) {
             map.setLayoutProperty('iptu-properties-outline', 'visibility', e.target.checked ? 'visible' : 'none');
         }
+    });
+
+    document.getElementById('iptu-toggle-blocks')?.addEventListener('change', (e) => {
+        const vis = e.target.checked ? 'visible' : 'none';
+        ['iptu-blocks-fill', 'iptu-blocks-outline'].forEach((id) => {
+            if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+        });
     });
 
     const applyImageryLayer = (selectEl) => {

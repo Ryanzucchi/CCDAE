@@ -833,6 +833,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ccdae-core"
+version = "0.1.0"
+
+[[package]]
 name = "cfb"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2699,6 +2703,7 @@ dependencies = [
 name = "laravel-rust-skeleton"
 version = "0.1.0"
 dependencies = [
+ "ccdae-core",
  "laravel-rust",
  "mimalloc",
  "serde",

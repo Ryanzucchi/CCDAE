@@ -1,6 +1,4 @@
-use std::fs;
-use std::time::Instant;
-
+use ccdae_core::{aggregate_density_grid, inspect_glb_file};
 use laravel::prelude::*;
 use serde_json::json;
 
@@ -10,41 +8,47 @@ pub fn routes(route: &mut Router) {
         Json(json!({
             "ok": true,
             "framework": "laravel-rust",
+            "core": "ccdae-core",
             "laravel": laravel::VERSION,
             "allocator": "mimalloc",
-            "role": "high-ram-3d-glb"
+            "role": "high-ram-3d-glb-spatial"
         }))
     });
     route.get("/glb/inspect", inspect_glb);
+    route.get("/spatial/density-sample", density_sample);
 }
 
 async fn inspect_glb(request: Request) -> Json<serde_json::Value> {
-    let start = Instant::now();
     let path = request
         .uri()
         .query()
-        .and_then(|q| {
-            q.split('&')
-                .find_map(|pair| pair.strip_prefix("path="))
-        })
+        .and_then(|q| q.split('&').find_map(|pair| pair.strip_prefix("path=")))
         .unwrap_or("");
 
     if path.is_empty() {
         return Json(json!({ "valid": false, "error": "Parâmetro ?path= obrigatório" }));
     }
 
-    match fs::read(path) {
-        Ok(data) if data.len() >= 20 => {
-            let magic = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);
-            let version = u32::from_le_bytes([data[4], data[5], data[6], data[7]]);
-            Json(json!({
-                "valid": magic == 0x46546C67 && version == 2,
-                "framework": "laravel-rust",
-                "file_size_bytes": data.len(),
-                "duration_ms": start.elapsed().as_secs_f64() * 1000.0
-            }))
-        }
-        Ok(_) => Json(json!({ "valid": false, "error": "GLB muito pequeno" })),
-        Err(err) => Json(json!({ "valid": false, "error": err.to_string() })),
+    match inspect_glb_file(path) {
+        Ok(res) => Json(json!({
+            "valid": res.valid,
+            "framework": "laravel-rust",
+            "core": "ccdae-core",
+            "file_size_bytes": res.file_size_bytes,
+            "has_meshes": res.has_meshes,
+            "has_materials": res.has_materials,
+            "duration_ms": res.duration_ms
+        })),
+        Err(err) => Json(json!({ "valid": false, "error": err })),
     }
+}
+
+async fn density_sample() -> Json<serde_json::Value> {
+    let cells = aggregate_density_grid(&[(-57.6789, -16.0714), (-57.6788, -16.0713)], 0.00115);
+    Json(json!({
+        "ok": true,
+        "framework": "laravel-rust",
+        "core": "ccdae-core",
+        "cells": cells.len()
+    }))
 }

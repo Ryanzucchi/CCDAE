@@ -110,7 +110,21 @@ class NativeEnginesService
      */
     public function probeWithGo(array $targets): ?array
     {
-        if (! $this->isGoAvailable() || $targets === []) {
+        if ($targets === []) {
+            return null;
+        }
+
+        if (! app()->runningUnitTests()) {
+            try {
+                $http = Http::timeout(3.5)->acceptJson()->post('http://laravel-go:8091/api/probe', $targets);
+                if ($http->successful()) {
+                    return $http->json();
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        if (! $this->isGoAvailable()) {
             return null;
         }
 

@@ -3,62 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"runtime"
-	"sync"
 	"time"
+
+	"ccdaelib"
 )
-
-type ProbeTarget struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
-}
-
-type ProbeResult struct {
-	Name       string  `json:"name"`
-	URL        string  `json:"url"`
-	Online     bool    `json:"online"`
-	StatusCode int     `json:"status_code"`
-	LatencyMs  float64 `json:"latency_ms"`
-	Error      string  `json:"error,omitempty"`
-}
-
-func probeAll(targets []ProbeTarget) []ProbeResult {
-	results := make([]ProbeResult, len(targets))
-	var wg sync.WaitGroup
-	client := &http.Client{Timeout: 2500 * time.Millisecond}
-
-	for i, t := range targets {
-		wg.Add(1)
-		go func(idx int, target ProbeTarget) {
-			defer wg.Done()
-			start := time.Now()
-			resp, err := client.Get(target.URL)
-			elapsed := float64(time.Since(start).Microseconds()) / 1000.0
-			if err != nil {
-				results[idx] = ProbeResult{
-					Name:      target.Name,
-					URL:       target.URL,
-					Online:    false,
-					LatencyMs: elapsed,
-					Error:     err.Error(),
-				}
-				return
-			}
-			_ = resp.Body.Close()
-			results[idx] = ProbeResult{
-				Name:       target.Name,
-				URL:        target.URL,
-				Online:     resp.StatusCode >= 200 && resp.StatusCode < 400,
-				StatusCode: resp.StatusCode,
-				LatencyMs:  elapsed,
-			}
-		}(i, t)
-	}
-	wg.Wait()
-	return results
-}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -74,6 +24,7 @@ func main() {
 		out, _ := json.Marshal(map[string]any{
 			"ok":         true,
 			"engine":     "go",
+			"core":       "ccdaelib",
 			"name":       "ccdae-ops",
 			"go_version": runtime.Version(),
 			"goroutines": runtime.NumGoroutine(),
@@ -85,19 +36,19 @@ func main() {
 			fmt.Println(`{"ok":false,"error":"Falta JSON de targets"}`)
 			os.Exit(1)
 		}
-		var targets []ProbeTarget
+		var targets []ccdaelib.ProbeTarget
 		if err := json.Unmarshal([]byte(os.Args[2]), &targets); err != nil {
 			fmt.Printf(`{"ok":false,"error":%q}`+"\n", err.Error())
 			os.Exit(1)
 		}
-		start := time.Now()
-		results := probeAll(targets)
+		results, totalMs := ccdaelib.ProbeTargets(targets, 2500*time.Millisecond)
 		runtime.ReadMemStats(&mem)
 		out, _ := json.Marshal(map[string]any{
 			"ok":               true,
 			"engine":           "go",
+			"core":             "ccdaelib",
 			"go_version":       runtime.Version(),
-			"total_latency_ms": float64(time.Since(start).Microseconds()) / 1000.0,
+			"total_latency_ms": totalMs,
 			"alloc_kb":         mem.Alloc / 1024,
 			"results":          results,
 		})

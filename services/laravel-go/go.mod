@@ -4,7 +4,12 @@ go 1.27
 
 ignore ./node_modules
 
-require go.laravel.com v0.2.0
+require (
+	ccdaelib v0.0.0
+	go.laravel.com v0.2.0
+)
+
+replace ccdaelib => ../../native/go/ccdaelib
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect

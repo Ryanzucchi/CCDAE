@@ -3,6 +3,7 @@
 namespace App\Services\Iptu\Library3D;
 
 use App\Services\Iptu\Procedural\GltfBinaryWriter;
+use App\Services\Native\NativeEnginesService;
 use RuntimeException;
 
 /**
@@ -31,6 +32,13 @@ class BuildingGlbNormalizer
      */
     public function inspect(string $glbPath): array
     {
+        if (app()->bound(NativeEnginesService::class)) {
+            $rustCheck = app(NativeEnginesService::class)->inspectGlbViaRust($glbPath);
+            if ($rustCheck !== null && empty($rustCheck['valid'])) {
+                throw new RuntimeException("GLB inválido segundo ccdae-core (Rust): {$glbPath}");
+            }
+        }
+
         $binary = file_get_contents($glbPath);
         if ($binary === false || strlen($binary) < 20) {
             throw new RuntimeException("Arquivo GLB inválido ou vazio: {$glbPath}");

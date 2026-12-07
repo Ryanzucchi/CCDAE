@@ -1,0 +1,3 @@
+Kit Cidade Low Poly - Attribution Notice
+Preserve original author credits when importing .glb files into assets/buildings/sources/kit-cidade/.
+Compatible with CC0 1.0 / CC-BY 4.0.

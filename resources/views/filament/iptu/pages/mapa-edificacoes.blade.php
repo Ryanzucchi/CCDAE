@@ -193,6 +193,14 @@
 
         <x-filament::section>
             <x-slot name="heading">Inspeção Individual & Modelo 3D</x-slot>
+            <div style="margin-bottom:10px;">
+                <label class="mb-1 block text-xs font-medium text-gray-500">Biblioteca 3D (Presets & Componentes GLB)</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="iptu-library-preset-select">
+                        <option value="">Selecionar preset/peça da Biblioteca 3D...</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
             <div id="iptu-building-detail" style="font-size:13px; color:#6b7280; margin-bottom:12px;">
                 Clique em uma edificação no mapa para visualizar atributos, proveniência e modelo GLB.
             </div>

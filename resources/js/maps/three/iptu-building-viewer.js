@@ -1,3 +1,5 @@
+import { IptuBuildingLibrary } from './iptu-building-library';
+
 export class IptuBuildingViewer {
     constructor(containerId = 'iptu-three-viewer') {
         this.container = document.getElementById(containerId);
@@ -7,6 +9,7 @@ export class IptuBuildingViewer {
         this.controls = null;
         this.currentModel = null;
         this.frameId = null;
+        this.library = new IptuBuildingLibrary();
     }
 
     init() {
@@ -72,6 +75,31 @@ export class IptuBuildingViewer {
             undefined,
             (err) => console.error('Erro ao carregar GLB:', err)
         );
+    }
+
+    async loadLibraryModel(modelId) {
+        this.init();
+        if (!this.scene || !modelId) return;
+
+        if (this.currentModel) {
+            this.scene.remove(this.currentModel);
+            this.currentModel = null;
+        }
+
+        try {
+            const instance = await this.library.instantiate(modelId);
+            this.currentModel = instance;
+            this.scene.add(this.currentModel);
+            const box = new window.THREE.Box3().setFromObject(this.currentModel);
+            const center = box.getCenter(new window.THREE.Vector3());
+            const size = box.getSize(new window.THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z, 6);
+            this.camera.position.set(center.x + maxDim * 1.4, center.y + maxDim * 1.1, center.z + maxDim * 1.4);
+            this.controls?.target.copy(center);
+            this.controls?.update();
+        } catch (err) {
+            console.error('Erro ao carregar modelo da biblioteca 3D:', err);
+        }
     }
 
     destroy() {

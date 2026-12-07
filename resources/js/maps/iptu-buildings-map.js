@@ -550,6 +550,24 @@ function initIptuBuildingsMap() {
     const imagerySelect = document.getElementById('iptu-imagery-layer');
     imagerySelect?.addEventListener('change', (e) => applyImageryLayer(e.target));
 
+    const librarySelect = document.getElementById('iptu-library-preset-select');
+    if (librarySelect && viewer.library) {
+        viewer.library.fetchCatalog().then((catalog) => {
+            (catalog.models || []).forEach((model) => {
+                const opt = document.createElement('option');
+                opt.value = model.id;
+                opt.textContent = `[${model.collection}] ${model.name}`;
+                librarySelect.appendChild(opt);
+            });
+        }).catch(() => {});
+
+        librarySelect.addEventListener('change', (e) => {
+            if (e.target.value) {
+                viewer.loadLibraryModel(e.target.value);
+            }
+        });
+    }
+
     map.on('load', () => {
         if (imagerySelect && imagerySelect.value) {
             applyImageryLayer(imagerySelect);

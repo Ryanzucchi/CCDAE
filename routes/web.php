@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\DistritosGeojsonController;
 use App\Http\Controllers\Api\InfraestruturaGeojsonController;
 use App\Http\Controllers\Api\InfrastructureBuildingsController;
 use App\Http\Controllers\Api\Iptu\BuildingController as IptuBuildingController;
+use App\Http\Controllers\Api\Iptu\BuildingLibraryController as IptuBuildingLibraryController;
 use App\Http\Controllers\Api\Iptu\BuildingModelController as IptuBuildingModelController;
 use App\Http\Controllers\Api\TrafficTimelineController;
 use App\Http\Controllers\EnergiaController;
@@ -51,6 +52,8 @@ Route::middleware('auth')->prefix('api/iptu')->name('api.iptu.')->group(function
     Route::patch('/buildings/{id}', [IptuBuildingController::class, 'update'])->name('buildings.update');
     Route::post('/buildings/{id}/reconstruct', [IptuBuildingController::class, 'reconstruct'])->name('buildings.reconstruct');
     Route::get('/models/{buildingModel}/lod/{lod}', [IptuBuildingModelController::class, 'download'])->name('models.download');
+    Route::get('/library/catalog', [IptuBuildingLibraryController::class, 'catalog'])->name('library.catalog');
+    Route::get('/library/models/{modelId}', [IptuBuildingLibraryController::class, 'download'])->name('library.download');
 });
 
 Route::get('/test-login', function () {

@@ -65,7 +65,7 @@ function initIptuBuildingsMap() {
 
         map.addSource('iptu-satellite-base', {
             type: 'raster',
-            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}'],
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
             tileSize: 256,
             maxzoom: 19,
             attribution: 'Esri World Imagery',

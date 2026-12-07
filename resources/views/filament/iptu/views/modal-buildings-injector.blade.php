@@ -23,7 +23,7 @@
                             setTimeout(() => map.invalidateSize(), 300);
                             new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer());
 
-                            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}', {
+                            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                                 maxNativeZoom: 19,
                                 maxZoom: 22,
                                 attribution: 'Esri World Imagery',

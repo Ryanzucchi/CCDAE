@@ -23,6 +23,13 @@
             color: #cbd5e1; background: transparent; border: none; cursor: pointer; transition: all 0.15s;
         }
         .iptu-base-btn.is-active { background: #10b981; color: #ffffff; }
+        .iptu-calibrate-bar {
+            display: none; align-items: center; flex-wrap: wrap; gap: 10px;
+            margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+            background: rgba(15, 23, 42, 0.92); color: #f8fafc; font-size: 13px;
+            border: 1px solid rgba(250, 204, 21, 0.5);
+        }
+        .iptu-calibrate-bar.is-open { display: flex; }
         #iptu-buildings-map { height: 70vh; min-height: 540px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.35); }
         #iptu-three-viewer { height: 320px; width: 100%; border-radius: 10px; overflow: hidden; background: #090f1d; border: 1px solid rgba(148, 163, 184, 0.35); }
     </style>
@@ -100,7 +107,29 @@
                     <input type="checkbox" id="iptu-toggle-properties" checked>
                     <span>Lotes</span>
                 </label>
+                <button type="button" id="iptu-open-calibrate" style="padding:6px 12px; border-radius:8px; background:#f59e0b; color:#0f172a; font-size:12px; font-weight:700; cursor:pointer; border:none;">
+                    Calibrar Offset
+                </button>
             </div>
+        </div>
+        <div id="iptu-calibrate-bar" class="iptu-calibrate-bar">
+            <span id="iptu-calibrate-status" style="font-weight:600; color:#fde047;">
+                Passo 1: Clique no canto de um polígono desenhado.
+            </span>
+            <select id="iptu-calibrate-provider" style="padding:4px 8px; border-radius:6px; background:#1e293b; color:#fff; border:1px solid #475569; font-size:12px;">
+                <option value="all">Todas as fontes automáticas</option>
+                <option value="overture">Somente Overture</option>
+                <option value="osm">Somente OSM</option>
+            </select>
+            <button type="button" id="iptu-calibrate-apply-bbox" disabled style="padding:5px 10px; border-radius:6px; background:#0ea5e9; color:#fff; font-weight:600; font-size:12px; cursor:pointer; opacity:0.5;">
+                Aplicar na Área Visível
+            </button>
+            <button type="button" id="iptu-calibrate-apply-all" disabled style="padding:5px 10px; border-radius:6px; background:#10b981; color:#fff; font-weight:600; font-size:12px; cursor:pointer; opacity:0.5;">
+                Aplicar em Toda a Cidade
+            </button>
+            <button type="button" id="iptu-calibrate-cancel" style="padding:5px 10px; border-radius:6px; background:#475569; color:#fff; font-size:12px; cursor:pointer;">
+                Cancelar
+            </button>
         </div>
     </x-filament::section>
 

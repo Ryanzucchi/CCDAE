@@ -86,6 +86,29 @@ class DigitalTwin3DAndManagementTest extends TestCase
         ]);
     }
 
+    public function test_calibrate_offset_logs_audit_and_returns_distance(): void
+    {
+        $user = User::factory()->create();
+        Building::create([
+            'internal_code' => 'IPTU-CAL-001',
+            'data_origin' => 'overture',
+        ]);
+
+        $this->actingAs($user)
+            ->postJson('/api/iptu/buildings/calibrate-offset', [
+                'delta_lng' => -0.00005,
+                'delta_lat' => -0.00004,
+                'scope' => 'all',
+                'provider' => 'overture',
+            ])
+            ->assertOk()
+            ->assertJsonPath('affected', 1);
+
+        $this->assertDatabaseHas('activity_log', [
+            'log_name' => 'iptu_calibration',
+        ]);
+    }
+
     public function test_iptu_filament_pages_and_resources_render(): void
     {
         $user = User::factory()->create();

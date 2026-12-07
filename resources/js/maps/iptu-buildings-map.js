@@ -188,9 +188,119 @@ function initIptuBuildingsMap() {
         });
 
         let activePopup = null;
+        let calibrateMode = false;
+        let calibrateStart = null;
+        let calibrateEnd = null;
+        let calibrateMarkers = [];
+
+        map.addSource('iptu-calibrate-vector', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+        });
+        map.addLayer({
+            id: 'iptu-calibrate-line',
+            type: 'line',
+            source: 'iptu-calibrate-vector',
+            paint: { 'line-color': '#facc15', 'line-width': 3, 'line-dasharray': [2, 2] },
+        });
+
+        const calBar = document.getElementById('iptu-calibrate-bar');
+        const calStatus = document.getElementById('iptu-calibrate-status');
+        const btnCalBbox = document.getElementById('iptu-calibrate-apply-bbox');
+        const btnCalAll = document.getElementById('iptu-calibrate-apply-all');
+
+        const resetCalibration = (closeBar = false) => {
+            calibrateStart = null;
+            calibrateEnd = null;
+            calibrateMarkers.forEach((m) => m.remove());
+            calibrateMarkers = [];
+            map.getSource('iptu-calibrate-vector')?.setData({ type: 'FeatureCollection', features: [] });
+            if (btnCalBbox) { btnCalBbox.disabled = true; btnCalBbox.style.opacity = '0.5'; }
+            if (btnCalAll) { btnCalAll.disabled = true; btnCalAll.style.opacity = '0.5'; }
+            if (calStatus) calStatus.textContent = 'Passo 1: Clique no canto de um polígono desenhado.';
+            if (closeBar) {
+                calibrateMode = false;
+                calBar?.classList.remove('is-open');
+                map.getCanvas().style.cursor = '';
+            }
+        };
+
+        document.getElementById('iptu-open-calibrate')?.addEventListener('click', () => {
+            calibrateMode = true;
+            resetCalibration(false);
+            calBar?.classList.add('is-open');
+            map.getCanvas().style.cursor = 'crosshair';
+        });
+
+        document.getElementById('iptu-calibrate-cancel')?.addEventListener('click', () => resetCalibration(true));
+
+        const submitCalibration = async (scope) => {
+            if (!calibrateStart || !calibrateEnd) return;
+            const deltaLng = calibrateEnd.lng - calibrateStart.lng;
+            const deltaLat = calibrateEnd.lat - calibrateStart.lat;
+            const provider = document.getElementById('iptu-calibrate-provider')?.value || 'all';
+            const b = map.getBounds();
+            const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((n) => n.toFixed(6)).join(',');
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+            if (calStatus) calStatus.textContent = 'Aplicando correção espacial no PostGIS...';
+            try {
+                const res = await fetch('/api/iptu/buildings/calibrate-offset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+                    body: JSON.stringify({ delta_lng: deltaLng, delta_lat: deltaLat, scope, provider, bbox }),
+                });
+                const json = await res.json();
+                if (!res.ok) {
+                    if (calStatus) calStatus.textContent = json.message || 'Erro ao calibrar offset.';
+                    return;
+                }
+                const src = map.getSource('iptu-buildings');
+                if (src && src.setUrl) {
+                    src.setUrl(`${martinTilejsonUrl(martinBase, 'iptu_buildings')}&t=${Date.now()}`);
+                }
+                resetCalibration(true);
+                alert(`Offset aplicado em ${json.affected} edificações (${json.distance_m} m).`);
+            } catch (err) {
+                console.error(err);
+                if (calStatus) calStatus.textContent = 'Falha ao enviar calibração.';
+            }
+        };
+
+        btnCalBbox?.addEventListener('click', () => submitCalibration('bbox'));
+        btnCalAll?.addEventListener('click', () => submitCalibration('all'));
+
+        map.on('click', (event) => {
+            if (!calibrateMode) return;
+            if (!calibrateStart) {
+                calibrateStart = event.lngLat;
+                calibrateMarkers.push(new maplibregl.Marker({ color: '#ef4444' }).setLngLat(calibrateStart).addTo(map));
+                if (calStatus) calStatus.textContent = 'Passo 2: Agora clique onde esse mesmo canto aparece na imagem de satélite.';
+            } else if (!calibrateEnd) {
+                calibrateEnd = event.lngLat;
+                calibrateMarkers.push(new maplibregl.Marker({ color: '#10b981' }).setLngLat(calibrateEnd).addTo(map));
+                map.getSource('iptu-calibrate-vector')?.setData({
+                    type: 'FeatureCollection',
+                    features: [{
+                        type: 'Feature',
+                        geometry: {
+                            type: 'LineString',
+                            coordinates: [[calibrateStart.lng, calibrateStart.lat], [calibrateEnd.lng, calibrateEnd.lat]],
+                        },
+                    }],
+                });
+                const dLng = calibrateEnd.lng - calibrateStart.lng;
+                const dLat = calibrateEnd.lat - calibrateStart.lat;
+                const distM = Math.hypot(dLng * 111320 * Math.cos((calibrateStart.lat * Math.PI) / 180), dLat * 110540).toFixed(2);
+                if (calStatus) calStatus.textContent = `Erro medido: ${distM} m (Δlng ${dLng.toFixed(6)}, Δlat ${dLat.toFixed(6)}). Escolha onde aplicar:`;
+                if (btnCalBbox) { btnCalBbox.disabled = false; btnCalBbox.style.opacity = '1'; }
+                if (btnCalAll) { btnCalAll.disabled = false; btnCalAll.style.opacity = '1'; }
+            }
+        });
 
         ['iptu-buildings-fill', 'iptu-buildings-3d'].forEach((layerId) => {
             map.on('click', layerId, async (event) => {
+                if (calibrateMode) return;
                 const feature = event.features?.[0];
                 const id = feature?.id ?? feature?.properties?.id;
                 if (!id) return;

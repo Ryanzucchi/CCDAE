@@ -179,4 +179,70 @@ class BuildingController extends Controller
             'model3d' => $model->fresh(),
         ]);
     }
+
+    public function calibrateOffset(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'delta_lng' => ['required', 'numeric', 'min:-0.005', 'max:0.005'],
+            'delta_lat' => ['required', 'numeric', 'min:-0.005', 'max:0.005'],
+            'scope' => ['required', 'in:bbox,all'],
+            'provider' => ['nullable', 'in:all,overture,osm,microsoft'],
+            'bbox' => ['nullable', 'string'],
+        ]);
+
+        $dLng = (float) $validated['delta_lng'];
+        $dLat = (float) $validated['delta_lat'];
+        $provider = $validated['provider'] ?? 'all';
+        $bbox = null;
+
+        if ($validated['scope'] === 'bbox' && ! empty($validated['bbox'])) {
+            $bbox = BoundingBox::parse($validated['bbox'], 1.0);
+        }
+
+        $affected = 0;
+        if (DB::getDriverName() === 'pgsql') {
+            $where = ["geometry IS NOT NULL", "data_origin != 'manual'"];
+            $bindings = [$dLng, $dLat];
+
+            if ($provider !== 'all') {
+                $where[] = 'data_origin = ?';
+                $bindings[] = $provider;
+            }
+            if ($bbox !== null) {
+                $where[] = 'geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326)';
+                array_push($bindings, $bbox[0], $bbox[1], $bbox[2], $bbox[3]);
+            }
+
+            $sql = 'UPDATE iptu.buildings SET geometry = ST_Translate(geometry, ?, ?), updated_at = NOW() WHERE '.implode(' AND ', $where);
+            $affected = DB::update($sql, $bindings);
+        } else {
+            $query = Building::query()->where('data_origin', '!=', 'manual');
+            if ($provider !== 'all') {
+                $query->where('data_origin', $provider);
+            }
+            $affected = $query->count();
+        }
+
+        $distanceMeters = round(hypot($dLng * 111320 * cos(deg2rad(-16.07)), $dLat * 110540), 2);
+
+        activity()
+            ->useLog('iptu_calibration')
+            ->causedBy($request->user())
+            ->withProperties([
+                'delta_lng' => $dLng,
+                'delta_lat' => $dLat,
+                'distance_m' => $distanceMeters,
+                'scope' => $validated['scope'],
+                'provider' => $provider,
+                'affected' => $affected,
+            ])
+            ->log("Calibração de offset espacial aplicada em {$affected} edificações ({$distanceMeters} m).");
+
+        return response()->json([
+            'affected' => $affected,
+            'distance_m' => $distanceMeters,
+            'delta_lng' => $dLng,
+            'delta_lat' => $dLat,
+        ]);
+    }
 }

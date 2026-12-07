@@ -46,6 +46,7 @@ Route::middleware('auth')->get('/api/internet/analiticos', [InternetController::
 Route::middleware('auth')->prefix('api/iptu')->name('api.iptu.')->group(function (): void {
     Route::get('/buildings', [IptuBuildingController::class, 'index'])->name('buildings.index');
     Route::get('/buildings/geojson', [IptuBuildingController::class, 'geojson'])->name('buildings.geojson');
+    Route::post('/buildings/calibrate-offset', [IptuBuildingController::class, 'calibrateOffset'])->name('buildings.calibrate-offset');
     Route::get('/buildings/{id}', [IptuBuildingController::class, 'show'])->name('buildings.show');
     Route::patch('/buildings/{id}', [IptuBuildingController::class, 'update'])->name('buildings.update');
     Route::post('/buildings/{id}/reconstruct', [IptuBuildingController::class, 'reconstruct'])->name('buildings.reconstruct');

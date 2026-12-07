@@ -33,6 +33,7 @@ export default defineConfig({
                 'resources/js/maps/internet-maps.js',
                 'resources/js/maps/internet-infrastructure-map.js',
                 'resources/js/maps/iptu-buildings-map.js',
+                'resources/js/maps/iptu-blocks-map.js',
             ],
             refresh: true,
         }),

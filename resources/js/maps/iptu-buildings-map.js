@@ -432,6 +432,7 @@ function initIptuBuildingsMap() {
                     gl.enable(gl.DEPTH_TEST);
                     gl.depthMask(true);
                     gl.depthFunc(gl.LEQUAL);
+                    gl.clear(gl.DEPTH_BUFFER_BIT);
                     this.renderer.render(this.scene, this.camera);
                 },
             };

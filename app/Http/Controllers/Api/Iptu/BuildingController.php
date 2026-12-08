@@ -9,6 +9,7 @@ use App\Services\Geo\BoundingBox;
 use App\Services\Iptu\Procedural\ProceduralBuildingGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class BuildingController extends Controller
@@ -134,88 +135,96 @@ class BuildingController extends Controller
     public function geojson(Request $request): JsonResponse
     {
         $bbox = BoundingBox::parse((string) $request->query('bbox', ''), 0.15);
-        $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'data_origin', 'has_3d_model'])->limit(2000);
+        $includeLots = $request->boolean('include_lots') ? '1' : '0';
+        $cacheKey = 'iptu:geojson:v1:'.$includeLots.':'.implode(',', array_map(fn ($v) => number_format((float) $v, 4, '.', ''), $bbox));
 
-        if (DB::getDriverName() === 'pgsql') {
-            $query->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson')
-                ->whereNotNull('geometry')
-                ->whereRaw('geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
-        } else {
-            $query->addSelect('geometry as geometry_geojson')->whereNotNull('geometry');
-        }
+        $fc = Cache::remember($cacheKey, now()->addMinutes(30), function () use ($bbox, $request): array {
+            $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'roof_shape', 'data_origin', 'has_3d_model'])->limit(2000);
 
-        $features = [];
+            if (DB::getDriverName() === 'pgsql') {
+                $query->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson')
+                    ->whereNotNull('geometry')
+                    ->whereRaw('geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
+            } else {
+                $query->addSelect('geometry as geometry_geojson')->whereNotNull('geometry');
+            }
 
-        if ($request->boolean('include_lots') && DB::getDriverName() === 'pgsql') {
-            $blockRows = DB::select(
-                'SELECT id, block_code, neighborhood, ST_AsGeoJSON(geometry)::json AS geometry_geojson FROM iptu.blocks WHERE geometry IS NOT NULL AND geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326) LIMIT 500',
-                $bbox
-            );
-            foreach ($blockRows as $blk) {
-                $geom = is_string($blk->geometry_geojson) ? json_decode($blk->geometry_geojson, true) : $blk->geometry_geojson;
+            $features = [];
+
+            if ($request->boolean('include_lots') && DB::getDriverName() === 'pgsql') {
+                $blockRows = DB::select(
+                    'SELECT id, block_code, neighborhood, ST_AsGeoJSON(geometry)::json AS geometry_geojson FROM iptu.blocks WHERE geometry IS NOT NULL AND geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326) LIMIT 500',
+                    $bbox
+                );
+                foreach ($blockRows as $blk) {
+                    $geom = is_string($blk->geometry_geojson) ? json_decode($blk->geometry_geojson, true) : $blk->geometry_geojson;
+                    if (! $geom) {
+                        continue;
+                    }
+                    $features[] = [
+                        'type' => 'Feature',
+                        'id' => 'block-'.$blk->id,
+                        'geometry' => $geom,
+                        'properties' => [
+                            'layer' => 'block',
+                            'id' => $blk->id,
+                            'internal_code' => $blk->block_code ?? ('Q-'.$blk->id),
+                            'name' => $blk->neighborhood,
+                        ],
+                    ];
+                }
+
+                $propRows = DB::select(
+                    'SELECT id, cadastral_code, neighborhood, parcel_area_m2, ST_AsGeoJSON(geometry)::json AS geometry_geojson FROM iptu.properties WHERE geometry IS NOT NULL AND geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326) LIMIT 1000',
+                    $bbox
+                );
+                foreach ($propRows as $prop) {
+                    $geom = is_string($prop->geometry_geojson) ? json_decode($prop->geometry_geojson, true) : $prop->geometry_geojson;
+                    if (! $geom) {
+                        continue;
+                    }
+                    $features[] = [
+                        'type' => 'Feature',
+                        'id' => 'property-'.$prop->id,
+                        'geometry' => $geom,
+                        'properties' => [
+                            'layer' => 'property',
+                            'id' => $prop->id,
+                            'cadastral_code' => $prop->cadastral_code,
+                            'neighborhood' => $prop->neighborhood,
+                            'parcel_area_m2' => $prop->parcel_area_m2,
+                        ],
+                    ];
+                }
+            }
+
+            foreach ($query->get() as $row) {
+                $geom = is_string($row->geometry_geojson) ? json_decode($row->geometry_geojson, true) : $row->geometry_geojson;
                 if (! $geom) {
                     continue;
                 }
                 $features[] = [
                     'type' => 'Feature',
-                    'id' => 'block-'.$blk->id,
-                    'geometry' => $geom,
-                    'properties' => [
-                        'layer' => 'block',
-                        'id' => $blk->id,
-                        'internal_code' => $blk->block_code ?? ('Q-'.$blk->id),
-                        'name' => $blk->neighborhood,
-                    ],
-                ];
-            }
-
-            $propRows = DB::select(
-                'SELECT id, cadastral_code, neighborhood, parcel_area_m2, ST_AsGeoJSON(geometry)::json AS geometry_geojson FROM iptu.properties WHERE geometry IS NOT NULL AND geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326) LIMIT 1000',
-                $bbox
-            );
-            foreach ($propRows as $prop) {
-                $geom = is_string($prop->geometry_geojson) ? json_decode($prop->geometry_geojson, true) : $prop->geometry_geojson;
-                if (! $geom) {
-                    continue;
-                }
-                $features[] = [
-                    'type' => 'Feature',
-                    'id' => 'property-'.$prop->id,
-                    'geometry' => $geom,
-                    'properties' => [
-                        'layer' => 'property',
-                        'id' => $prop->id,
-                        'cadastral_code' => $prop->cadastral_code,
-                        'neighborhood' => $prop->neighborhood,
-                        'parcel_area_m2' => $prop->parcel_area_m2,
-                    ],
-                ];
-            }
-        }
-
-        foreach ($query->get() as $row) {
-            $geom = is_string($row->geometry_geojson) ? json_decode($row->geometry_geojson, true) : $row->geometry_geojson;
-            if (! $geom) {
-                continue;
-            }
-            $features[] = [
-                'type' => 'Feature',
-                'id' => $row->id,
-                'geometry' => $geom,
-                'properties' => [
-                    'layer' => 'building',
                     'id' => $row->id,
-                    'internal_code' => $row->internal_code,
-                    'typology' => $row->typology,
-                    'estimated_height_m' => (float) ($row->estimated_height_m ?? 6),
-                    'floors_count' => $row->floors_count,
-                    'data_origin' => $row->data_origin,
-                    'has_3d_model' => (bool) $row->has_3d_model,
-                ],
-            ];
-        }
+                    'geometry' => $geom,
+                    'properties' => [
+                        'layer' => 'building',
+                        'id' => $row->id,
+                        'internal_code' => $row->internal_code,
+                        'typology' => $row->typology,
+                        'estimated_height_m' => (float) ($row->estimated_height_m ?? 6),
+                        'floors_count' => $row->floors_count,
+                        'roof_shape' => $row->roof_shape,
+                        'data_origin' => $row->data_origin,
+                        'has_3d_model' => (bool) $row->has_3d_model,
+                    ],
+                ];
+            }
 
-        return response()->json(['type' => 'FeatureCollection', 'features' => $features]);
+            return ['type' => 'FeatureCollection', 'features' => $features];
+        });
+
+        return response()->json($fc)->header('Cache-Control', 'public, max-age=1800');
     }
 
     public function reconstruct(Request $request, int $id, ProceduralBuildingGenerator $generator): JsonResponse

@@ -1,5 +1,44 @@
 import { maplibregl, martinTilejsonUrl, rasterFallbackStyle } from './maplibre/base-map';
-import { IptuBuildingViewer, createArchitecturalHouseGroup, buildBatchedCityGroup } from './three/iptu-building-viewer';
+import { IptuBuildingViewer, compileHouseToRawBuffers, buildBatchedFromCompiledBuffers } from './three/iptu-building-viewer';
+
+function openHouseIdbCache() {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    return new Promise((resolve) => {
+        try {
+            const req = indexedDB.open('ccdae_3d_houses_v1', 1);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('houses')) db.createObjectStore('houses');
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        } catch {
+            resolve(null);
+        }
+    });
+}
+
+async function idbGetHouse(db, key) {
+    if (!db) return null;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction('houses', 'readonly');
+            const req = tx.objectStore('houses').get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        } catch {
+            resolve(null);
+        }
+    });
+}
+
+function idbPutHouse(db, key, val) {
+    if (!db) return;
+    try {
+        const tx = db.transaction('houses', 'readwrite');
+        tx.objectStore('houses').put(val, key);
+    } catch {}
+}
 
 function initIptuBuildingsMap() {
     const container = document.getElementById('iptu-buildings-map');
@@ -278,6 +317,7 @@ function initIptuBuildingsMap() {
             const THREE = window.THREE;
             const builtHouseCache = new Map();
             const fullGeoCache = new Map();
+            const idbPromise = openHouseIdbCache();
             let lastFetchedBboxKey = '';
             let activeJobId = 0;
             const library3dLayer = {
@@ -375,28 +415,38 @@ function initIptuBuildingsMap() {
                             if (!candidates.length) return;
 
                             candidates.sort((a, b) => a.dist2 - b.dist2);
-                            const nearest = candidates.slice(0, 1200);
+                            const maxHouses = m.getZoom() >= 16.5 ? 450 : 280;
+                            const nearest = candidates.slice(0, maxHouses);
 
                             const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}:${nearest[0]?.bid || ''}`;
                             if (syncKey === this.lastSyncKey) return;
                             this.lastSyncKey = syncKey;
 
                             const jobId = ++activeJobId;
+                            const idb = await idbPromise;
+                            if (jobId !== activeJobId) return;
+
                             const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
                             const mScale = originMerc.meterInMercatorCoordinateUnits();
                             const positioned = [];
                             let cursor = 0;
 
-                            // Time-slicing: constrói 35 casas por frame para carregar toda a visão sem travar a UI
-                            const processChunk = () => {
+                            // Time-slicing por orçamento de tempo (<= 8ms por frame) + cache persistente em IndexedDB
+                            const processChunk = async () => {
                                 if (jobId !== activeJobId) return;
-                                const end = Math.min(cursor + 35, nearest.length);
+                                const frameStart = performance.now();
 
-                                for (; cursor < end; cursor++) {
-                                    const { bid, p, rings } = nearest[cursor];
-                                    let built = builtHouseCache.get(bid);
-                                    if (!built) {
-                                        built = createArchitecturalHouseGroup(
+                                while (cursor < nearest.length && (performance.now() - frameStart) < 8) {
+                                    const { bid, p, rings } = nearest[cursor++];
+                                    const cacheKey = `${bid}:${p.estimated_height_m || 5.5}:${p.typology || 'residencial'}`;
+                                    let compiled = builtHouseCache.get(cacheKey);
+                                    if (!compiled && idb) {
+                                        compiled = await idbGetHouse(idb, cacheKey);
+                                        if (jobId !== activeJobId) return;
+                                        if (compiled) builtHouseCache.set(cacheKey, compiled);
+                                    }
+                                    if (!compiled) {
+                                        compiled = compileHouseToRawBuffers(
                                             THREE,
                                             rings,
                                             p.estimated_height_m || 5.5,
@@ -404,23 +454,21 @@ function initIptuBuildingsMap() {
                                             {
                                                 floors_count: p.floors_count,
                                                 roof_shape: p.roof_shape,
-                                                doubleSide: true,
-                                                skipEdges: true,
                                                 toMetric: (pt, rcx, rcz, sx, sz) => ({
                                                     x: (pt[0] - rcx) * sx,
                                                     y: (pt[1] - rcz) * sz,
                                                 }),
                                             }
                                         );
-                                        if (!built) continue;
+                                        if (!compiled) continue;
                                         if (builtHouseCache.size > 1500) builtHouseCache.clear();
-                                        builtHouseCache.set(bid, built);
+                                        builtHouseCache.set(cacheKey, compiled);
+                                        idbPutHouse(idb, cacheKey, compiled);
                                     }
-                                    const latCenter = built.cy ?? built.cz;
-                                    if (!Number.isFinite(built.cx) || !Number.isFinite(latCenter)) continue;
-                                    const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, latCenter], 0);
+                                    if (!Number.isFinite(compiled.cx) || !Number.isFinite(compiled.cy)) continue;
+                                    const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([compiled.cx, compiled.cy], 0);
                                     positioned.push({
-                                        group: built.group,
+                                        compiled,
                                         px: (houseMerc.x - originMerc.x) / mScale,
                                         py: -(houseMerc.y - originMerc.y) / mScale,
                                     });
@@ -431,7 +479,7 @@ function initIptuBuildingsMap() {
                                     return;
                                 }
 
-                                const batchGroup = buildBatchedCityGroup(THREE, positioned);
+                                const batchGroup = buildBatchedFromCompiledBuffers(THREE, positioned);
                                 this.originMerc = originMerc;
                                 this.originScale = mScale;
                                 this.scene.remove(this.instanceGroup);

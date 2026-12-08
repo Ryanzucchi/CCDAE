@@ -255,6 +255,122 @@ export function buildBatchedCityGroup(THREE, positionedGroups) {
     return batchGroup;
 }
 
+/**
+ * Compila uma casa em buffers brutos (Float32Array) agrupados por cor/material
+ * para persistência no IndexedDB e reuso instantâneo sem re-triangular polígonos.
+ */
+export function compileHouseToRawBuffers(THREE, rings, heightM, typology, options = {}) {
+    const built = createArchitecturalHouseGroup(THREE, rings, heightM, typology, {
+        ...options,
+        doubleSide: true,
+        skipEdges: true,
+    });
+    if (!built) return null;
+
+    built.group.position.set(0, 0, 0);
+    built.group.rotation.set(Math.PI / 2, 0, 0);
+    built.group.updateMatrixWorld(true);
+
+    const buckets = new Map();
+    built.group.traverse((child) => {
+        if (!child.isMesh || !child.geometry || !child.material) return;
+        const mat = child.material;
+        const color = mat.color ? mat.color.getHex() : 0xcccccc;
+        const roughness = mat.roughness ?? 0.7;
+        const metalness = mat.metalness ?? 0.1;
+        const key = `${color}:${roughness}:${metalness}`;
+        if (!buckets.has(key)) buckets.set(key, { color, roughness, metalness, geoms: [] });
+
+        const g = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+        g.applyMatrix4(child.matrixWorld);
+        if (!g.getAttribute('normal')) g.computeVertexNormals();
+        buckets.get(key).geoms.push(g);
+    });
+
+    const parts = [];
+    for (const [key, b] of buckets.entries()) {
+        let count = 0;
+        b.geoms.forEach((g) => { count += g.getAttribute('position')?.count || 0; });
+        if (!count) continue;
+        const pos = new Float32Array(count * 3);
+        const norm = new Float32Array(count * 3);
+        let off = 0;
+        b.geoms.forEach((g) => {
+            const pAttr = g.getAttribute('position');
+            const nAttr = g.getAttribute('normal');
+            if (pAttr) {
+                pos.set(pAttr.array, off * 3);
+                if (nAttr) norm.set(nAttr.array, off * 3);
+                off += pAttr.count;
+            }
+            g.dispose();
+        });
+        parts.push({ key, color: b.color, roughness: b.roughness, metalness: b.metalness, pos, norm });
+    }
+
+    // Libera geometrias temporárias usadas para compilar.
+    built.group.traverse((c) => { if (c.isMesh && c.geometry) c.geometry.dispose(); });
+
+    return { cx: built.cx, cy: built.cy ?? built.cz, parts };
+}
+
+/**
+ * Funde buffers pré-compilados (do cache em memória / IndexedDB) em ~6 draw calls GPU.
+ */
+export function buildBatchedFromCompiledBuffers(THREE, items) {
+    const buckets = new Map();
+    for (const { compiled, px, py } of items) {
+        for (const part of compiled.parts) {
+            if (!buckets.has(part.key)) {
+                buckets.set(part.key, {
+                    color: part.color,
+                    roughness: part.roughness,
+                    metalness: part.metalness,
+                    totalFloats: 0,
+                    chunks: [],
+                });
+            }
+            const b = buckets.get(part.key);
+            b.totalFloats += part.pos.length;
+            b.chunks.push({ pos: part.pos, norm: part.norm, px, py });
+        }
+    }
+
+    const batchGroup = new THREE.Group();
+    for (const b of buckets.values()) {
+        if (!b.totalFloats) continue;
+        const positions = new Float32Array(b.totalFloats);
+        const normals = new Float32Array(b.totalFloats);
+        let off = 0;
+
+        for (const ch of b.chunks) {
+            const srcPos = ch.pos;
+            for (let i = 0; i < srcPos.length; i += 3) {
+                positions[off + i] = srcPos[i] + ch.px;
+                positions[off + i + 1] = srcPos[i + 1] + ch.py;
+                positions[off + i + 2] = srcPos[i + 2];
+            }
+            normals.set(ch.norm, off);
+            off += srcPos.length;
+        }
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geom.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        const mat = new THREE.MeshStandardMaterial({
+            color: b.color,
+            roughness: b.roughness,
+            metalness: b.metalness,
+            side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.frustumCulled = false;
+        batchGroup.add(mesh);
+    }
+
+    return batchGroup;
+}
+
 export class IptuBuildingViewer {
     constructor(containerId = 'iptu-three-viewer') {
         this.container = document.getElementById(containerId);

@@ -309,6 +309,9 @@ function initIptuBuildingsMap() {
                         if (m.getLayer('iptu-buildings-3d-roof')) {
                             m.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', active ? 0 : 0.96);
                         }
+                        if (active && m.getTerrain()) {
+                            m.setTerrain(null);
+                        }
 
                         if (!active) {
                             this.instanceGroup.clear();

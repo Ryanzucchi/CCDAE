@@ -133,12 +133,24 @@
     <x-filament::section>
         <div wire:ignore x-data="climateMapPage" x-init="init()" class="space-y-4">
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.28); background:rgba(255,255,255,0.92);" class="dark:bg-slate-900">
-                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
-                    <span style="font-size:12px; font-weight:700; margin-right:4px;">Fonte dos Dados:</span>
-                    <button type="button" @click="setDataSource('real')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'real' ? 'active' : ''">Dados Reais (Open-Meteo)</button>
-                    <button type="button" @click="setDataSource('simulado')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'simulado' ? 'active' : ''">Fallback Simulado</button>
-                    <button type="button" @click="setDataSource('chronos')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'chronos' ? 'active' : ''">Chronos (Previsão)</button>
-                    <button type="button" @click="setDataSource('comparativo')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'comparativo' ? 'active' : ''">Comparar Fontes</button>
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700;">
+                        <span>Fonte (A):</span>
+                        <select x-model="dataSource" @change="publishMapState(false)" style="border:1px solid rgba(148,163,184,0.45); border-radius:7px; padding:4px 8px; font-size:12px; background:transparent;">
+                            <option value="real">Dados Reais (Open-Meteo)</option>
+                            <option value="simulado">Fallback Simulado</option>
+                            <option value="chronos">Chronos (Previsão)</option>
+                        </select>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                        <input type="checkbox" x-model="compareEnabled">
+                        <span>Comparar com (B):</span>
+                    </label>
+                    <select x-model="compareSource" :disabled="!compareEnabled" style="border:1px solid rgba(148,163,184,0.45); border-radius:7px; padding:4px 8px; font-size:12px; background:transparent;" :style="!compareEnabled ? 'opacity:0.5;' : ''">
+                        <option value="chronos">Chronos (Previsão)</option>
+                        <option value="simulado">Fallback Simulado</option>
+                        <option value="real">Dados Reais (Open-Meteo)</option>
+                    </select>
                 </div>
                 <div style="font-size:12px; font-weight:600; color:#475569;" x-text="sourceComparisonText"></div>
             </div>
@@ -256,6 +268,8 @@
                     Alpine.data('climateMapPage', () => ({
                         metric: 'temperatura',
                         dataSource: 'real',
+                        compareEnabled: false,
+                        compareSource: 'chronos',
                         mapData: @json($this->climaMapData),
                         climaTimeline: @json($this->climaTimeline),
                         climaSources: @json($this->climaSources),
@@ -294,21 +308,29 @@
                             });
                         },
 
-                        get sourceComparisonText() {
+                        valueForSource(src) {
                             const realRows = (this.currentFrame?.data || []).filter(d => d.temperatura !== null && d.temperatura !== undefined);
                             const simRows = Object.values(this.climaSources?.simulado_by_distrito || {}).filter(d => d.temperatura !== null && d.temperatura !== undefined);
                             const avg = (arr, k) => arr.length ? (arr.reduce((s, r) => s + Number(r[k] || 0), 0) / arr.length) : null;
                             const keyMap = { temperatura: 'temperatura', vento: 'vento_velocidade', chuva: 'chuva', particulas: 'particulas' };
                             const field = keyMap[this.metric] || 'temperatura';
-                            const realVal = avg(realRows, field);
-                            const simVal = avg(simRows, field);
+                            if (src === 'real') return avg(realRows, field);
+                            if (src === 'simulado') return avg(simRows, field);
                             const chKey = this.metric === 'particulas' ? 'pm25' : this.metric;
-                            const chVal = this.climaSources?.chronos?.[chKey]?.predicted ?? null;
-                            const acc = this.climaSources?.chronos?.[chKey]?.accuracy_pct ?? null;
-                            const fmt = (v) => v !== null ? Number(v).toFixed(2) : '—';
-                            const deltaCh = (realVal !== null && chVal !== null) ? ` (Δ ${(chVal - realVal) >= 0 ? '+' : ''}${(chVal - realVal).toFixed(2)})` : '';
-                            const accTxt = acc !== null ? ` · Acurácia ${acc}%` : '';
-                            return `Real: ${fmt(realVal)} | Fallback Simulado: ${fmt(simVal)} | Chronos: ${fmt(chVal)}${deltaCh}${accTxt}`;
+                            return this.climaSources?.chronos?.[chKey]?.predicted ?? null;
+                        },
+
+                        get sourceComparisonText() {
+                            const labels = { real: 'Real', simulado: 'Simulado', chronos: 'Chronos' };
+                            const fmt = (v) => v !== null && v !== undefined ? Number(v).toFixed(2) : '—';
+                            const valA = this.valueForSource(this.dataSource);
+                            if (!this.compareEnabled) {
+                                return `Exibindo ${labels[this.dataSource] || this.dataSource}: média ${fmt(valA)}`;
+                            }
+                            const valB = this.valueForSource(this.compareSource);
+                            const delta = (valA !== null && valB !== null) ? `${(valB - valA) >= 0 ? '+' : ''}${(valB - valA).toFixed(2)}` : '—';
+                            const absErr = (valA !== null && valB !== null) ? Math.abs(valB - valA).toFixed(2) : '—';
+                            return `${labels[this.dataSource]} (A): ${fmt(valA)} vs ${labels[this.compareSource]} (B): ${fmt(valB)} · Δ (B−A): ${delta} · Dif. abs.: ${absErr}`;
                         },
 
                         setDataSource(src) {

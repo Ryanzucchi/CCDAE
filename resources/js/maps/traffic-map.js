@@ -159,11 +159,14 @@ class TrafficMapController {
         this.timeline = [];
         this.frameIndex = 0;
         this.dataSource = 'real';
+        this.compareEnabled = false;
+        this.compareSource = 'chronos';
+        this.lastSummary = null;
         this.playTimer = null;
         this.historyAnimationFrame = null;
         this.timelineRequest = 0;
-        this.onSourceClick = this.onSourceClick.bind(this);
-        document.addEventListener('click', this.onSourceClick);
+        this.onSourceChange = this.onSourceChange.bind(this);
+        document.addEventListener('change', this.onSourceChange);
         this.rangeElement = document.getElementById('traffic-timeline-range');
         this.playElement = document.getElementById('traffic-timeline-play');
         this.selectedElement = document.getElementById('traffic-timeline-selected');
@@ -341,33 +344,50 @@ class TrafficMapController {
         }
     }
 
-    onSourceClick(event) {
-        const btn = event.target?.closest?.('[data-traffic-source]');
-        if (!btn) return;
-        const source = btn.dataset.trafficSource || 'real';
-        this.dataSource = source;
-        document.querySelectorAll('[data-traffic-source]').forEach((el) => {
-            const active = el.dataset.trafficSource === source;
-            el.style.background = active ? '#0369a1' : '';
-            el.style.color = active ? '#ffffff' : '';
-        });
-        this.stopPlayback();
-        this.loadTimeline(this.districtId);
+    onSourceChange(event) {
+        const id = event.target?.id;
+        if (id !== 'traffic-source-a' && id !== 'traffic-source-b' && id !== 'traffic-compare-toggle') return;
+
+        const selA = document.getElementById('traffic-source-a');
+        const selB = document.getElementById('traffic-source-b');
+        const chk = document.getElementById('traffic-compare-toggle');
+        this.dataSource = selA?.value || 'real';
+        this.compareEnabled = Boolean(chk?.checked);
+        this.compareSource = selB?.value || 'chronos';
+        if (selB) {
+            selB.disabled = !this.compareEnabled;
+            selB.style.opacity = this.compareEnabled ? '1' : '0.5';
+        }
+
+        if (id === 'traffic-source-a') {
+            this.stopPlayback();
+            this.loadTimeline(this.districtId);
+        } else {
+            this.renderSourceSummary(this.lastSummary);
+        }
     }
 
     renderSourceSummary(summary) {
+        this.lastSummary = summary;
         const el = document.getElementById('traffic-source-summary');
         if (!el || !summary) return;
+        const labels = { real: 'Real (TomTom)', simulado: 'Simulado', chronos: 'Chronos' };
         const fmt = (obj) => (obj && obj.speed !== null && obj.speed !== undefined)
             ? `${obj.speed} km/h · ${obj.congestion ?? '-'}% cong.`
             : 'sem dados';
-        const r = summary.real || {};
-        const s = summary.simulado || {};
-        const c = summary.chronos || {};
-        const delta = (r.speed !== null && c.speed !== null)
-            ? ` (Δ ${(c.speed - r.speed) >= 0 ? '+' : ''}${(c.speed - r.speed).toFixed(1)} km/h)`
-            : '';
-        el.textContent = `Real (TomTom): ${fmt(r)} | Fallback Simulado: ${fmt(s)} | Chronos: ${fmt(c)}${delta}`;
+        const objA = summary[this.dataSource] || {};
+        if (!this.compareEnabled) {
+            el.textContent = `Exibindo ${labels[this.dataSource] || this.dataSource}: ${fmt(objA)}`;
+            return;
+        }
+        const objB = summary[this.compareSource] || {};
+        const dSpeed = (objA.speed !== null && objB.speed !== null)
+            ? `${(objB.speed - objA.speed) >= 0 ? '+' : ''}${(objB.speed - objA.speed).toFixed(1)} km/h`
+            : '—';
+        const dCong = (objA.congestion !== null && objB.congestion !== null)
+            ? `${(objB.congestion - objA.congestion) >= 0 ? '+' : ''}${(objB.congestion - objA.congestion).toFixed(1)}%`
+            : '—';
+        el.textContent = `${labels[this.dataSource]} (A): ${fmt(objA)} vs ${labels[this.compareSource]} (B): ${fmt(objB)} · Δ Vel.: ${dSpeed} · Δ Cong.: ${dCong}`;
     }
 
     onRangeInput(event) {

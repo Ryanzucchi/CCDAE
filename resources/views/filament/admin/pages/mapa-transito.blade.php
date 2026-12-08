@@ -80,12 +80,24 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
 
-                <div id="traffic-source-bar" style="display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                    <span style="font-size:12px; font-weight:700;">Fonte:</span>
-                    <button type="button" data-traffic-source="real" class="fi-btn fi-btn-size-sm fi-color-primary" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; background:#0369a1; color:#fff;">Dados Reais (TomTom)</button>
-                    <button type="button" data-traffic-source="simulado" class="fi-btn fi-btn-size-sm" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid rgba(148,163,184,0.4);">Fallback Simulado</button>
-                    <button type="button" data-traffic-source="chronos" class="fi-btn fi-btn-size-sm" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid rgba(148,163,184,0.4);">Chronos (Previsão)</button>
-                    <button type="button" data-traffic-source="comparativo" class="fi-btn fi-btn-size-sm" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid rgba(148,163,184,0.4);">Comparar Fontes</button>
+                <div id="traffic-source-bar" style="display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700;">
+                        <span>Fonte (A):</span>
+                        <select id="traffic-source-a" style="border:1px solid rgba(148,163,184,0.45); border-radius:7px; padding:5px 8px; font-size:12px; background:transparent;">
+                            <option value="real">Dados Reais (TomTom)</option>
+                            <option value="simulado">Fallback Simulado</option>
+                            <option value="chronos">Chronos (Previsão)</option>
+                        </select>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; cursor:pointer;">
+                        <input type="checkbox" id="traffic-compare-toggle">
+                        <span>Comparar com (B):</span>
+                    </label>
+                    <select id="traffic-source-b" disabled style="border:1px solid rgba(148,163,184,0.45); border-radius:7px; padding:5px 8px; font-size:12px; background:transparent; opacity:0.5;">
+                        <option value="chronos">Chronos (Previsão)</option>
+                        <option value="simulado">Fallback Simulado</option>
+                        <option value="real">Dados Reais (TomTom)</option>
+                    </select>
                 </div>
             </div>
             <div id="traffic-source-summary" style="font-size:12px; font-weight:600; color:#64748b;">Carregando comparativo Real vs Simulado vs Chronos...</div>

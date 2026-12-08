@@ -277,6 +277,8 @@ function initIptuBuildingsMap() {
         if (typeof window.THREE !== 'undefined') {
             const THREE = window.THREE;
             const builtHouseCache = new Map();
+            const fullGeoCache = new Map();
+            let lastFetchedBboxKey = '';
             let activeJobId = 0;
             const library3dLayer = {
                 id: 'iptu-library-3d-layer',
@@ -310,7 +312,7 @@ function initIptuBuildingsMap() {
                         });
                     };
 
-                    const syncInstances = () => {
+                    const syncInstances = async () => {
                         try {
                             const toggle = document.getElementById('iptu-toggle-library-3d');
                             this.enabled = toggle ? toggle.checked : true;
@@ -334,19 +336,27 @@ function initIptuBuildingsMap() {
                                 return;
                             }
 
-                            const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] });
-                            if (!feats.length) return;
-
+                            const b = m.getBounds();
                             const c = m.getCenter();
-                            const seenIds = new Set();
+                            const bboxKey = `${b.getWest().toFixed(3)},${b.getSouth().toFixed(3)},${b.getEast().toFixed(3)},${b.getNorth().toFixed(3)}`;
+                            if (bboxKey !== lastFetchedBboxKey) {
+                                lastFetchedBboxKey = bboxKey;
+                                const res = await fetch(`/api/iptu/buildings/geojson?bbox=${b.getWest().toFixed(6)},${b.getSouth().toFixed(6)},${b.getEast().toFixed(6)},${b.getNorth().toFixed(6)}`, {
+                                    headers: { Accept: 'application/json' },
+                                    credentials: 'same-origin',
+                                });
+                                if (res.ok) {
+                                    const fc = await res.json();
+                                    (fc.features || []).forEach((feat) => {
+                                        const fid = String(feat.properties?.id || feat.id || '');
+                                        if (fid) fullGeoCache.set(fid, feat);
+                                    });
+                                }
+                            }
+
                             const candidates = [];
-
-                            for (const f of feats) {
+                            for (const [bid, f] of fullGeoCache.entries()) {
                                 const p = f.properties || {};
-                                const bid = String(p.id || f.id || '');
-                                if (!bid || seenIds.has(bid)) continue;
-                                seenIds.add(bid);
-
                                 const geom = f.geometry;
                                 if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
                                 const rings = geom.type === 'MultiPolygon' ? geom.coordinates?.[0] : geom.coordinates;
@@ -358,9 +368,11 @@ function initIptuBuildingsMap() {
                                 const cx = outer.reduce((s, pt) => s + Number(pt[0]), 0) / outer.length;
                                 const cy = outer.reduce((s, pt) => s + Number(pt[1]), 0) / outer.length;
                                 if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+                                if (cx < b.getWest() || cx > b.getEast() || cy < b.getSouth() || cy > b.getNorth()) continue;
                                 const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
-                                candidates.push({ bid, p, rings: [outer], cx, cy, dist2 });
+                                candidates.push({ bid, p, rings, cx, cy, dist2 });
                             }
+                            if (!candidates.length) return;
 
                             candidates.sort((a, b) => a.dist2 - b.dist2);
                             const nearest = candidates.slice(0, 150);

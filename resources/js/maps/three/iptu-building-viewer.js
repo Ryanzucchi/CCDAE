@@ -51,7 +51,7 @@ export function createArchitecturalHouseGroup(THREE, rings, heightM = 6, typolog
     };
 
     const shape = buildShape(rings, 0);
-    const roofOverhangShape = buildShape(rings, 0.35);
+    const roofOverhangShape = shape;
     const h = Math.max(3.0, Number(heightM) || 5.5);
     const floors = Math.max(1, Number(options.floors_count) || Math.max(1, Math.round(h / 3.0)));
     const roofShape = options.roof_shape || (typology === 'comercial' || typology === 'industrial' ? 'flat' : 'pitched');

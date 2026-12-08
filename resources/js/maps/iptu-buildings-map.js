@@ -230,6 +230,111 @@ function initIptuBuildingsMap() {
             },
         });
 
+        // Camada WebGL Three.js InstancedMesh para renderizar casas reais da Biblioteca 3D no mapa (zoom >= 15.5)
+        if (typeof window.THREE !== 'undefined' && viewer.library) {
+            const THREE = window.THREE;
+            const library3dLayer = {
+                id: 'iptu-library-3d-layer',
+                type: 'custom',
+                renderingMode: '3d',
+                enabled: true,
+                scene: new THREE.Scene(),
+                camera: new THREE.Camera(),
+                renderer: null,
+                instanceGroup: new THREE.Group(),
+                lastSyncKey: '',
+                onAdd(m, gl) {
+                    this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
+                    this.renderer.autoClear = false;
+                    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 1.25));
+                    const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+                    sun.position.set(0.4, 0.7, 0.9).normalize();
+                    this.scene.add(sun);
+                    this.scene.add(this.instanceGroup);
+
+                    const syncInstances = async () => {
+                        const toggle = document.getElementById('iptu-toggle-library-3d');
+                        this.enabled = toggle ? toggle.checked : true;
+                        if (!this.enabled || m.getZoom() < 15.5) {
+                            this.instanceGroup.clear();
+                            if (m.getLayer('iptu-buildings-3d')) m.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', 0.85);
+                            return;
+                        }
+                        if (m.getLayer('iptu-buildings-3d')) m.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', 0.12);
+
+                        const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] }).slice(0, 400);
+                        const byModel = new Map();
+                        for (const f of feats) {
+                            const p = f.properties || {};
+                            const modelId = p.library_model_id;
+                            const lng = Number(p.anchor_lng);
+                            const lat = Number(p.anchor_lat);
+                            if (!modelId || !Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+                            if (!byModel.has(modelId)) byModel.set(modelId, []);
+                            byModel.get(modelId).push({
+                                lng,
+                                lat,
+                                sx: Number(p.model_scale_x) || 1,
+                                sy: Number(p.model_scale_y) || 1,
+                                sz: Number(p.model_scale_z) || 1,
+                                rotRad: ((Number(p.model_rotation_deg) || 0) * Math.PI) / 180,
+                            });
+                        }
+
+                        const syncKey = `${m.getZoom().toFixed(1)}:${feats.length}:${byModel.size}`;
+                        if (syncKey === this.lastSyncKey) return;
+                        this.lastSyncKey = syncKey;
+
+                        const nextGroup = new THREE.Group();
+                        const dummy = new THREE.Object3D();
+
+                        for (const [modelId, items] of byModel.entries()) {
+                            let template;
+                            try {
+                                template = await viewer.library.loadTemplate(modelId);
+                            } catch {
+                                continue;
+                            }
+                            template.traverse((child) => {
+                                if (!child.isMesh || !child.geometry) return;
+                                const inst = new THREE.InstancedMesh(child.geometry, child.material, items.length);
+                                items.forEach((it, idx) => {
+                                    const merc = maplibregl.MercatorCoordinate.fromLngLat([it.lng, it.lat], 0);
+                                    const mScale = merc.meterInMercatorCoordinateUnits();
+                                    dummy.position.set(merc.x, merc.y, merc.z);
+                                    dummy.rotation.set(Math.PI / 2, it.rotRad, 0);
+                                    dummy.scale.set(it.sx * mScale, it.sy * mScale, it.sz * mScale);
+                                    dummy.updateMatrix();
+                                    inst.setMatrixAt(idx, dummy.matrix);
+                                });
+                                inst.instanceMatrix.needsUpdate = true;
+                                nextGroup.add(inst);
+                            });
+                        }
+
+                        this.scene.remove(this.instanceGroup);
+                        this.instanceGroup = nextGroup;
+                        this.scene.add(this.instanceGroup);
+                        m.triggerRepaint();
+                    };
+
+                    m.on('moveend', syncInstances);
+                    m.on('idle', syncInstances);
+                    document.getElementById('iptu-toggle-library-3d')?.addEventListener('change', () => {
+                        this.lastSyncKey = '';
+                        syncInstances();
+                    });
+                },
+                render(gl, matrix) {
+                    if (!this.enabled || !this.renderer || map.getZoom() < 15.5) return;
+                    this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix);
+                    this.renderer.resetState();
+                    this.renderer.render(this.scene, this.camera);
+                },
+            };
+            map.addLayer(library3dLayer);
+        }
+
         map.addSource('iptu-selected-building', {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] },

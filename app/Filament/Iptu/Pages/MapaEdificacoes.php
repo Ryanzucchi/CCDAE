@@ -7,6 +7,7 @@ use App\Models\Iptu\Building;
 use App\Models\Iptu\BuildingValidation;
 use App\Models\Iptu\ImageryAcquisition;
 use App\Models\Iptu\Property;
+use App\Services\Iptu\Library3D\BuildingLibraryMapperService;
 use App\Services\Iptu\Procedural\ArchitecturalFamilyRegistry;
 use App\Services\Iptu\Procedural\ProceduralBuildingGenerator;
 use Dotswan\MapPicker\Fields\Map;
@@ -126,6 +127,9 @@ class MapaEdificacoes extends Page
                         Checkbox::make('gerar_3d')
                             ->label('Gerar modelo 3D (GLB) agora')
                             ->default(true),
+                        Checkbox::make('sobrescrever_lote')
+                            ->label('Sobrescrever lote existente (se houver sobreposição/inscrição)')
+                            ->default(false),
                     ]),
                     Hidden::make('geojson')
                         ->required()
@@ -204,9 +208,36 @@ class MapaEdificacoes extends Page
                         $distritoId = $distRow?->id;
                     }
 
+                    $existingBuilding = null;
+                    if (! empty($data['cadastral_code'])) {
+                        $existingProp = Property::query()->where('cadastral_code', $data['cadastral_code'])->first();
+                        if ($existingProp) {
+                            $existingBuilding = Building::query()->where('property_id', $existingProp->id)->first();
+                        }
+                    }
+                    if (! $existingBuilding && $isPgsql) {
+                        $overlap = DB::selectOne(
+                            'SELECT id FROM iptu.buildings WHERE geometry IS NOT NULL AND ST_Intersects(geometry, ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) LIMIT 1',
+                            [$geojsonStr]
+                        );
+                        if ($overlap) {
+                            $existingBuilding = Building::query()->find($overlap->id);
+                        }
+                    }
+
+                    if ($existingBuilding && empty($data['sobrescrever_lote'])) {
+                        Notification::make()
+                            ->title("Lote/edificação já existe ({$existingBuilding->internal_code}).")
+                            ->body('Marque "Sobrescrever lote existente" para substituir o lote anterior.')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
                     $property = null;
                     if (! empty($data['cadastral_code'])) {
-                        $property = Property::query()->firstOrCreate(
+                        $property = Property::query()->updateOrCreate(
                             ['cadastral_code' => $data['cadastral_code']],
                             [
                                 'distrito_id' => $distritoId,
@@ -218,13 +249,12 @@ class MapaEdificacoes extends Page
                             ]
                         );
                         if ($isPgsql) {
-                            DB::update('UPDATE iptu.properties SET geometry = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) WHERE id = ? AND geometry IS NULL', [$geojsonStr, $property->id]);
+                            DB::update('UPDATE iptu.properties SET geometry = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) WHERE id = ?', [$geojsonStr, $property->id]);
                         }
                     }
 
-                    $building = Building::create([
-                        'internal_code' => 'IPTU-MAN-'.Str::upper(Str::random(7)),
-                        'property_id' => $property?->id,
+                    $attrs = [
+                        'property_id' => $property?->id ?? $existingBuilding?->property_id,
                         'distrito_id' => $distritoId,
                         'neighborhood' => $data['neighborhood'] ?? null,
                         'address' => $data['address'] ?? null,
@@ -241,7 +271,11 @@ class MapaEdificacoes extends Page
                         'confidence' => 1.0,
                         'validation_status' => 'validada',
                         'processing_status' => 'pendente',
-                    ]);
+                    ];
+
+                    $building = $existingBuilding
+                        ? tap($existingBuilding)->update($attrs)
+                        : Building::create($attrs + ['internal_code' => 'IPTU-MAN-'.Str::upper(Str::random(7))]);
 
                     if ($isPgsql) {
                         DB::update('UPDATE iptu.buildings SET geometry = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(?), 4326)) WHERE id = ?', [$geojsonStr, $building->id]);

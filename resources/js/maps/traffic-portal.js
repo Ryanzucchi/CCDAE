@@ -98,11 +98,16 @@ function interpolate(index, longitude, latitude, influence) {
 }
 
 function buildWaveSurface(data, type, definition) {
-    const points = data.features.map((feature) => ({
-        longitude: Number(feature.geometry?.coordinates?.[0]),
-        latitude: Number(feature.geometry?.coordinates?.[1]),
-        weight: Number(feature.properties?.weight) || 0,
-    })).filter((point) => Number.isFinite(point.longitude) && Number.isFinite(point.latitude));
+    const points = data.features.map((feature) => {
+        const rawWeight = Number(feature.properties?.weight) || 0;
+        const samples = Math.max(1, Number(feature.properties?.samples) || 1);
+        const isDistributed = feature.properties?.spatialModel === 'district-distributed';
+        return {
+            longitude: Number(feature.geometry?.coordinates?.[0]),
+            latitude: Number(feature.geometry?.coordinates?.[1]),
+            weight: isDistributed && samples > 1 ? rawWeight / Math.pow(samples, 0.25) : rawWeight,
+        };
+    }).filter((point) => Number.isFinite(point.longitude) && Number.isFinite(point.latitude));
 
     const padding = Math.max(0.018, definition.influence * 4.5);
     const west = Math.min(...points.map((point) => point.longitude)) - padding;

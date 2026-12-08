@@ -48,13 +48,14 @@
                                 }),
                                 onEachFeature: (feature, layer) => {
                                     const p = feature.properties || {};
-                                    layer.bindTooltip(`${p.internal_code || 'Edificação'} · ${p.estimated_height_m || 6}m (${p.typology || 'residencial'})`, { sticky: true });
+                                    const lote = p.cadastral_code ? `Lote ${p.cadastral_code} · ` : '';
+                                    layer.bindTooltip(`${lote}${p.internal_code || 'Edificação'} · ${p.estimated_height_m || 6}m (${p.typology || 'residencial'})`, { sticky: true });
                                 },
                             }).addTo(map);
 
                             let fetchTimer = null;
                             const loadNeighbors = () => {
-                                if (map.getZoom() < 15) {
+                                if (map.getZoom() < 13) {
                                     buildingsLayer.clearLayers();
                                     return;
                                 }

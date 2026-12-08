@@ -11,6 +11,7 @@ use App\Models\Iptu\ReconstructionJob;
 use App\Services\Geo\BoundingBox;
 use App\Services\Iptu\BlockGeneratorService;
 use App\Services\Iptu\BuildingConsolidationService;
+use App\Services\Iptu\Library3D\BuildingLibraryMapperService;
 use App\Services\Native\NativeEnginesService;
 use BackedEnum;
 use Filament\Notifications\Notification;
@@ -86,6 +87,15 @@ class OperacoesIptu extends Page implements HasTable
         $stats = $generator->generateFromStreets();
         Notification::make()
             ->title("Quadrização concluída: {$stats['blocks']} quadras geradas e {$stats['linked_buildings']} edificações vinculadas.")
+            ->success()
+            ->send();
+    }
+
+    public function mapLibrary3D(BuildingLibraryMapperService $mapper): void
+    {
+        $stats = $mapper->mapBuildings();
+        Notification::make()
+            ->title("Mapeamento 3D concluído: {$stats['mapped']} edificações vinculadas à Biblioteca 3D.")
             ->success()
             ->send();
     }

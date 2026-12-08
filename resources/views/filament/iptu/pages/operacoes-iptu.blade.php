@@ -57,6 +57,9 @@
             <x-filament::button wire:click="generateBlocks" icon="heroicon-o-squares-2x2" color="primary">
                 Quadrizar Cidade (Gerar Quadras)
             </x-filament::button>
+            <x-filament::button wire:click="mapLibrary3D" icon="heroicon-o-home-modern" color="info">
+                Mapear Casas 3D (Biblioteca)
+            </x-filament::button>
         </div>
 
         @php($native = $this->nativeEngines)

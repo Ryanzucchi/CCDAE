@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Iptu;
 
+use App\Models\Iptu\Building;
 use App\Models\User;
 use App\Services\Iptu\Library3D\BuildingGlbNormalizer;
 use App\Services\Iptu\Library3D\BuildingLibraryCatalog;
+use App\Services\Iptu\Library3D\BuildingLibraryMapperService;
 use App\Services\Iptu\Library3D\ModularBuildingComposer;
+use App\Services\Maps\MapCacheService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
@@ -79,5 +82,41 @@ class BuildingLibrary3DTest extends TestCase
 
         $response->assertOk();
         $this->assertSame('model/gltf-binary', $response->headers->get('Content-Type'));
+    }
+
+    public function test_mapper_persists_library_model_and_transforms_and_map_cache_works(): void
+    {
+        $building = Building::create([
+            'internal_code' => 'IPTU-MAP-001',
+            'typology' => 'residencial',
+            'architectural_family' => 'residencial_terrea',
+            'floors_count' => 1,
+            'estimated_height_m' => 4.2,
+            'footprint_area_m2' => 95.0,
+            'data_origin' => 'manual',
+        ]);
+
+        $res = app(BuildingLibraryMapperService::class)->mapBuildings();
+        $this->assertSame(1, $res['mapped']);
+
+        $building->refresh();
+        $this->assertSame('pb_residencial_terrea', $building->library_model_id);
+        $this->assertGreaterThan(0.3, (float) $building->model_scale_x);
+        $this->assertGreaterThan(0.3, (float) $building->model_scale_y);
+
+        $cache = app(MapCacheService::class);
+        $calls = 0;
+        $v1 = $cache->remember('test:key', 60, function () use (&$calls) {
+            $calls++;
+
+            return ['ok' => true];
+        });
+        $v2 = $cache->remember('test:key', 60, function () use (&$calls) {
+            $calls++;
+
+            return ['ok' => false];
+        });
+        $this->assertSame(1, $calls);
+        $this->assertSame($v1, $v2);
     }
 }

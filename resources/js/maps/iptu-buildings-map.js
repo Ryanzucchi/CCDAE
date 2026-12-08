@@ -1,5 +1,5 @@
 import { maplibregl, martinTilejsonUrl, rasterFallbackStyle } from './maplibre/base-map';
-import { IptuBuildingViewer } from './three/iptu-building-viewer';
+import { IptuBuildingViewer, createArchitecturalHouseGroup } from './three/iptu-building-viewer';
 
 function initIptuBuildingsMap() {
     const container = document.getElementById('iptu-buildings-map');
@@ -320,10 +320,10 @@ function initIptuBuildingsMap() {
                             return;
                         }
 
-                        const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] }).slice(0, 350);
+                        const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] });
                         const c = m.getCenter();
-                        const byModel = new Map();
                         const seenIds = new Set();
+                        const candidates = [];
 
                         for (const f of feats) {
                             const p = f.properties || {};
@@ -331,22 +331,22 @@ function initIptuBuildingsMap() {
                             if (bid && seenIds.has(bid)) continue;
                             if (bid) seenIds.add(bid);
 
-                            const modelId = p.library_model_id;
-                            const lng = Number(p.anchor_lng);
-                            const lat = Number(p.anchor_lat);
-                            if (!modelId || !Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-                            if (!byModel.has(modelId)) byModel.set(modelId, []);
-                            byModel.get(modelId).push({
-                                lng,
-                                lat,
-                                sx: Number(p.model_scale_x) || 1,
-                                sy: Number(p.model_scale_y) || 1,
-                                sz: Number(p.model_scale_z) || 1,
-                                rotRad: ((Number(p.model_rotation_deg) || 0) * Math.PI) / 180,
-                            });
+                            const geom = f.geometry;
+                            if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
+                            const rings = geom.type === 'MultiPolygon' ? geom.coordinates?.[0] : geom.coordinates;
+                            const outer = rings?.[0];
+                            if (!Array.isArray(outer) || outer.length < 3) continue;
+
+                            const cx = outer.reduce((s, pt) => s + pt[0], 0) / outer.length;
+                            const cy = outer.reduce((s, pt) => s + pt[1], 0) / outer.length;
+                            const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
+                            candidates.push({ f, p, rings, cx, cy, dist2 });
                         }
 
-                        const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${seenIds.size}:${byModel.size}`;
+                        candidates.sort((a, b) => a.dist2 - b.dist2);
+                        const nearest = candidates.slice(0, 40);
+
+                        const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}`;
                         if (syncKey === this.lastSyncKey) return;
                         this.lastSyncKey = syncKey;
 
@@ -356,41 +356,27 @@ function initIptuBuildingsMap() {
                         this.originScale = mScale;
 
                         const nextGroup = new THREE.Group();
+                        for (const item of nearest) {
+                            const { p, rings } = item;
+                            const built = createArchitecturalHouseGroup(
+                                THREE,
+                                rings,
+                                p.estimated_height_m || 5.5,
+                                p.typology || 'residencial',
+                                {
+                                    floors_count: p.floors_count,
+                                    roof_shape: p.roof_shape,
+                                    doubleSide: true,
+                                }
+                            );
+                            if (!built) continue;
 
-                        for (const [modelId, items] of byModel.entries()) {
-                            let template;
-                            try {
-                                template = await viewer.library.loadTemplate(modelId);
-                            } catch {
-                                continue;
-                            }
-                            template.updateMatrixWorld(true);
-                            const parts = [];
-                            template.traverse((child) => {
-                                if (!child.isMesh || !child.geometry) return;
-                                const geom = child.geometry.clone();
-                                geom.applyMatrix4(child.matrixWorld);
-                                const mat = Array.isArray(child.material)
-                                    ? child.material.map((mt) => { mt.side = THREE.DoubleSide; return mt; })
-                                    : (() => { child.material.side = THREE.DoubleSide; return child.material; })();
-                                parts.push({ geom, mat });
-                            });
-
-                            items.slice(0, 45).forEach((it) => {
-                                const ptMerc = maplibregl.MercatorCoordinate.fromLngLat([it.lng, it.lat], 0);
-                                const px = (ptMerc.x - originMerc.x) / mScale;
-                                const py = -(ptMerc.y - originMerc.y) / mScale;
-                                const house = new THREE.Group();
-                                house.position.set(px, py, 0);
-                                house.rotation.set(Math.PI / 2, it.rotRad, 0);
-                                house.scale.set(it.sx, it.sy, it.sz);
-                                parts.forEach(({ geom, mat }) => {
-                                    const mesh = new THREE.Mesh(geom, mat);
-                                    mesh.frustumCulled = false;
-                                    house.add(mesh);
-                                });
-                                nextGroup.add(house);
-                            });
+                            const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, built.cy], 0);
+                            const px = (houseMerc.x - originMerc.x) / mScale;
+                            const py = -(houseMerc.y - originMerc.y) / mScale;
+                            built.group.position.set(px, py, 0);
+                            built.group.rotation.set(Math.PI / 2, 0, 0);
+                            nextGroup.add(built.group);
                         }
 
                         this.scene.remove(this.instanceGroup);

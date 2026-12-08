@@ -107,7 +107,7 @@ export class IptuBuildingViewer {
         this.renderer?.dispose();
     }
 
-    renderFootprintPreview(geojson, heightM = 6) {
+    renderFootprintPreview(geojson, heightM = 6, typology = 'residencial') {
         this.init();
         if (!this.scene || !geojson || typeof window.THREE === 'undefined') return;
         const THREE = window.THREE;
@@ -117,38 +117,80 @@ export class IptuBuildingViewer {
             this.currentModel = null;
         }
 
-        const coords = geojson.type === 'MultiPolygon'
-            ? geojson.coordinates?.[0]?.[0]
-            : geojson.coordinates?.[0];
-        if (!Array.isArray(coords) || coords.length < 3) return;
+        const rings = geojson.type === 'MultiPolygon'
+            ? (geojson.coordinates?.[0] || [])
+            : (geojson.coordinates || []);
+        const outer = rings[0];
+        if (!Array.isArray(outer) || outer.length < 3) return;
 
-        const cx = coords.reduce((acc, p) => acc + p[0], 0) / coords.length;
-        const cz = coords.reduce((acc, p) => acc + p[1], 0) / coords.length;
+        const cx = outer.reduce((acc, p) => acc + p[0], 0) / outer.length;
+        const cz = outer.reduce((acc, p) => acc + p[1], 0) / outer.length;
         const scaleX = 111320 * Math.cos((cz * Math.PI) / 180);
         const scaleZ = 110540;
 
-        const shape = new THREE.Shape();
-        coords.forEach((p, idx) => {
-            const x = (p[0] - cx) * scaleX;
-            const y = -(p[1] - cz) * scaleZ;
-            if (idx === 0) shape.moveTo(x, y);
-            else shape.lineTo(x, y);
-        });
+        const buildShape = (ringList) => {
+            const shape = new THREE.Shape();
+            ringList[0].forEach((p, idx) => {
+                const x = (p[0] - cx) * scaleX;
+                const y = -(p[1] - cz) * scaleZ;
+                if (idx === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            });
+            for (let r = 1; r < ringList.length; r++) {
+                const hole = new THREE.Path();
+                ringList[r].forEach((p, idx) => {
+                    const x = (p[0] - cx) * scaleX;
+                    const y = -(p[1] - cz) * scaleZ;
+                    if (idx === 0) hole.moveTo(x, y);
+                    else hole.lineTo(x, y);
+                });
+                shape.holes.push(hole);
+            }
+            return shape;
+        };
 
-        const h = Math.max(2.5, Number(heightM) || 6);
-        const geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
-        geometry.rotateX(-Math.PI / 2);
+        const shape = buildShape(rings);
+        const h = Math.max(2.8, Number(heightM) || 5.5);
+        const plinthH = 0.35;
+        const wallH = Math.max(2.2, h - plinthH);
+
+        const palette = typology === 'comercial'
+            ? { wall: 0xe2e8f0, roof: 0x334155, plinth: 0x475569 }
+            : typology === 'industrial'
+                ? { wall: 0xcbd5e1, roof: 0x475569, plinth: 0x334155 }
+                : { wall: 0xfef3c7, roof: 0xb45309, plinth: 0x57534e };
 
         const group = new THREE.Group();
-        const wallMesh = new THREE.Mesh(
-            geometry,
-            new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.75, metalness: 0.1 })
-        );
+
+        const plinthGeo = new THREE.ExtrudeGeometry(shape, { depth: plinthH, bevelEnabled: false });
+        plinthGeo.rotateX(-Math.PI / 2);
+        group.add(new THREE.Mesh(plinthGeo, new THREE.MeshStandardMaterial({ color: palette.plinth, roughness: 0.9 })));
+
+        const wallGeo = new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false });
+        wallGeo.rotateX(-Math.PI / 2);
+        const wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: palette.wall, roughness: 0.78, metalness: 0.05 }));
+        wallMesh.position.y = plinthH;
+        group.add(wallMesh);
+
+        const roofGeo = new THREE.ExtrudeGeometry(shape, {
+            depth: 0.55,
+            bevelEnabled: true,
+            bevelThickness: Math.min(1.4, Math.max(0.6, wallH * 0.22)),
+            bevelSize: 0.45,
+            bevelSegments: 2,
+        });
+        roofGeo.rotateX(-Math.PI / 2);
+        const roofMesh = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: palette.roof, roughness: 0.65, metalness: 0.1 }));
+        roofMesh.position.y = plinthH + wallH;
+        group.add(roofMesh);
+
         const edges = new THREE.LineSegments(
-            new THREE.EdgesGeometry(geometry),
-            new THREE.LineBasicMaterial({ color: 0xfacc15 })
+            new THREE.EdgesGeometry(wallGeo),
+            new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.35 })
         );
-        group.add(wallMesh, edges);
+        edges.position.y = plinthH;
+        group.add(edges);
+
         this.currentModel = group;
         this.scene.add(group);
 
@@ -156,7 +198,7 @@ export class IptuBuildingViewer {
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z, 8);
-        this.camera.position.set(center.x + maxDim * 1.4, center.y + maxDim * 1.1, center.z + maxDim * 1.4);
+        this.camera.position.set(center.x + maxDim * 1.35, center.y + maxDim * 1.05, center.z + maxDim * 1.35);
         this.controls?.target.copy(center);
         this.controls?.update();
     }

@@ -6,16 +6,19 @@ import { IptuBuildingLibrary } from './iptu-building-library';
  * o polígono exato da edificação. Compartilhado entre o preview e o mapa 3D.
  */
 export function createArchitecturalHouseGroup(THREE, rings, heightM = 6, typology = 'residencial', options = {}) {
-    const outer = rings?.[0];
-    if (!Array.isArray(outer) || outer.length < 3) return null;
+    const rawOuter = rings?.[0];
+    if (!Array.isArray(rawOuter)) return null;
+    const outer = rawOuter.filter((p) => Array.isArray(p) && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])));
+    if (outer.length < 3) return null;
 
     const toMetric = options.toMetric || ((pt, cx, cz, scaleX, scaleZ) => ({
-        x: (pt[0] - cx) * scaleX,
-        y: -(pt[1] - cz) * scaleZ,
+        x: (Number(pt[0]) - cx) * scaleX,
+        y: -(Number(pt[1]) - cz) * scaleZ,
     }));
 
-    const cx = outer.reduce((acc, p) => acc + p[0], 0) / outer.length;
-    const cz = outer.reduce((acc, p) => acc + p[1], 0) / outer.length;
+    const cx = outer.reduce((acc, p) => acc + Number(p[0]), 0) / outer.length;
+    const cz = outer.reduce((acc, p) => acc + Number(p[1]), 0) / outer.length;
+    if (!Number.isFinite(cx) || !Number.isFinite(cz)) return null;
     const scaleX = 111320 * Math.cos((cz * Math.PI) / 180);
     const scaleZ = 110540;
 

@@ -340,13 +340,16 @@ function initIptuBuildingsMap() {
                             const geom = f.geometry;
                             if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
                             const rings = geom.type === 'MultiPolygon' ? geom.coordinates?.[0] : geom.coordinates;
-                            const outer = rings?.[0];
-                            if (!Array.isArray(outer) || outer.length < 3) continue;
+                            const rawOuter = rings?.[0];
+                            if (!Array.isArray(rawOuter)) continue;
+                            const outer = rawOuter.filter((pt) => Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])));
+                            if (outer.length < 3) continue;
 
-                            const cx = outer.reduce((s, pt) => s + pt[0], 0) / outer.length;
-                            const cy = outer.reduce((s, pt) => s + pt[1], 0) / outer.length;
+                            const cx = outer.reduce((s, pt) => s + Number(pt[0]), 0) / outer.length;
+                            const cy = outer.reduce((s, pt) => s + Number(pt[1]), 0) / outer.length;
+                            if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
                             const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
-                            candidates.push({ bid, p, rings, cx, cy, dist2 });
+                            candidates.push({ bid, p, rings: [outer], cx, cy, dist2 });
                         }
 
                         candidates.sort((a, b) => a.dist2 - b.dist2);

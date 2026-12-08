@@ -313,14 +313,12 @@ function initIptuBuildingsMap() {
             },
         });
 
-        // Camada WebGL2 Three.js renderizando o MESMO modelo arquitetônico do preview no formato exato de cada casa (zoom >= 15.5)
+        // Camada WebGL2 Three.js com carga única de sessão (toda a cidade em cache persistente na memória, 0ms ao mover)
         if (typeof window.THREE !== 'undefined') {
             const THREE = window.THREE;
-            const builtHouseCache = new Map();
-            const fullGeoCache = new Map();
-            const idbPromise = openHouseIdbCache();
-            let lastFetchedBboxKey = '';
-            let activeJobId = 0;
+            const SESSION_ORIGIN = maplibregl.MercatorCoordinate.fromLngLat([-57.6789, -16.0714], 0);
+            const SESSION_SCALE = SESSION_ORIGIN.meterInMercatorCoordinateUnits();
+
             const library3dLayer = {
                 id: 'iptu-library-3d-layer',
                 type: 'custom',
@@ -329,11 +327,10 @@ function initIptuBuildingsMap() {
                 scene: new THREE.Scene(),
                 camera: new THREE.Camera(),
                 renderer: null,
-                instanceGroup: new THREE.Group(),
-                originMerc: null,
-                originScale: 1,
-                lastSyncKey: '',
+                cityRootGroup: window.__ccdaeCity3dRoot || new THREE.Group(),
+                sessionStarted: Boolean(window.__ccdaeCity3dLoaded),
                 onAdd(m, gl) {
+                    window.__ccdaeCity3dRoot = this.cityRootGroup;
                     this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
                     this.renderer.autoClear = false;
                     this.camera.matrixAutoUpdate = false;
@@ -345,12 +342,12 @@ function initIptuBuildingsMap() {
                     const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
                     fillLight.position.set(-140, 120, 140);
                     this.scene.add(fillLight);
-                    this.scene.add(this.instanceGroup);
+                    this.scene.add(this.cityRootGroup);
 
-                    const disposeGroup = (grp) => {
-                        grp?.traverse((obj) => {
-                            if (obj.isMesh && obj.geometry) obj.geometry.dispose();
-                        });
+                    const setHudProgress = (msg) => {
+                        if (!hudEl) return;
+                        hudEl.dataset.cacheNote = msg;
+                        updateHud();
                     };
 
                     const syncInstances = async () => {
@@ -369,34 +366,32 @@ function initIptuBuildingsMap() {
                                 m.setTerrain(null);
                             }
 
-                            if (!active) {
-                                activeJobId++;
-                                disposeGroup(this.instanceGroup);
-                                this.instanceGroup.clear();
-                                this.lastSyncKey = '';
+                            if (!active || this.sessionStarted) {
+                                m.triggerRepaint();
                                 return;
                             }
 
-                            const b = m.getBounds();
-                            const c = m.getCenter();
-                            const bboxKey = `${b.getWest().toFixed(3)},${b.getSouth().toFixed(3)},${b.getEast().toFixed(3)},${b.getNorth().toFixed(3)}`;
-                            if (bboxKey !== lastFetchedBboxKey) {
-                                lastFetchedBboxKey = bboxKey;
-                                const res = await fetch(`/api/iptu/buildings/geojson?bbox=${b.getWest().toFixed(6)},${b.getSouth().toFixed(6)},${b.getEast().toFixed(6)},${b.getNorth().toFixed(6)}`, {
+                            // Carga única para toda a sessão: ao mover/dar zoom depois, nunca recarrega nada!
+                            this.sessionStarted = true;
+                            setHudProgress('Carregando toda a cidade em cache 3D...');
+
+                            if (!window.__ccdaeAllBuildingsPromise) {
+                                window.__ccdaeAllBuildingsPromise = fetch('/api/iptu/buildings/geojson?all=1', {
                                     headers: { Accept: 'application/json' },
                                     credentials: 'same-origin',
-                                });
-                                if (res.ok) {
-                                    const fc = await res.json();
-                                    (fc.features || []).forEach((feat) => {
-                                        const fid = String(feat.properties?.id || feat.id || '');
-                                        if (fid) fullGeoCache.set(fid, feat);
-                                    });
-                                }
+                                }).then((r) => (r.ok ? r.json() : { features: [] }));
                             }
 
-                            const candidates = [];
-                            for (const [bid, f] of fullGeoCache.entries()) {
+                            const fc = await window.__ccdaeAllBuildingsPromise;
+                            const features = fc.features || [];
+                            if (!features.length) {
+                                this.sessionStarted = false;
+                                return;
+                            }
+
+                            const c = m.getCenter();
+                            const prepared = [];
+                            for (const f of features) {
                                 const p = f.properties || {};
                                 const geom = f.geometry;
                                 if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
@@ -409,54 +404,35 @@ function initIptuBuildingsMap() {
                                 const cx = outer.reduce((s, pt) => s + Number(pt[0]), 0) / outer.length;
                                 const cy = outer.reduce((s, pt) => s + Number(pt[1]), 0) / outer.length;
                                 if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
-                                if (cx < b.getWest() || cx > b.getEast() || cy < b.getSouth() || cy > b.getNorth()) continue;
-                                const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
-                                candidates.push({ bid, p, rings, cx, cy, dist2 });
+                                prepared.push({
+                                    bid: String(p.id || f.id || ''),
+                                    p,
+                                    rings,
+                                    dist2: (cx - c.lng) ** 2 + (cy - c.lat) ** 2,
+                                });
                             }
-                            if (!candidates.length) return;
+                            prepared.sort((a, b) => a.dist2 - b.dist2);
 
-                            candidates.sort((a, b) => a.dist2 - b.dist2);
-                            const nearest = candidates.slice(0, 4500);
-
-                            const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}:${nearest[0]?.bid || ''}`;
-                            if (syncKey === this.lastSyncKey) return;
-                            this.lastSyncKey = syncKey;
-
-                            const jobId = ++activeJobId;
-                            const idb = await idbPromise;
-                            if (jobId !== activeJobId) return;
-
-                            const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
-                            const mScale = originMerc.meterInMercatorCoordinateUnits();
-                            const positioned = [];
+                            const idb = await openHouseIdbCache();
                             let cursor = 0;
-                            let nextFlushAt = 120;
+                            let chunkItems = [];
+                            const CHUNK_FLUSH_SIZE = 500;
 
-                            const flushBatch = () => {
-                                const batchGroup = buildBatchedFromCompiledBuffers(THREE, positioned);
-                                this.originMerc = originMerc;
-                                this.originScale = mScale;
-                                this.scene.remove(this.instanceGroup);
-                                disposeGroup(this.instanceGroup);
-                                this.instanceGroup = batchGroup;
-                                this.scene.add(this.instanceGroup);
+                            const flushChunk = () => {
+                                if (!chunkItems.length) return;
+                                const batchGroup = buildBatchedFromCompiledBuffers(THREE, chunkItems);
+                                this.cityRootGroup.add(batchGroup);
+                                chunkItems = [];
                                 m.triggerRepaint();
                             };
 
-                            // Time-slicing por orçamento de tempo (<= 8ms por frame) + flush progressivo para cobrir 100% do viewport
                             const processChunk = async () => {
-                                if (jobId !== activeJobId) return;
                                 const frameStart = performance.now();
 
-                                while (cursor < nearest.length && (performance.now() - frameStart) < 8) {
-                                    const { bid, p, rings } = nearest[cursor++];
+                                while (cursor < prepared.length && (performance.now() - frameStart) < 8) {
+                                    const { bid, p, rings } = prepared[cursor++];
                                     const cacheKey = `${bid}:${p.estimated_height_m || 5.5}:${p.typology || 'residencial'}`;
-                                    let compiled = builtHouseCache.get(cacheKey);
-                                    if (!compiled && idb) {
-                                        compiled = await idbGetHouse(idb, cacheKey);
-                                        if (jobId !== activeJobId) return;
-                                        if (compiled) builtHouseCache.set(cacheKey, compiled);
-                                    }
+                                    let compiled = idb ? await idbGetHouse(idb, cacheKey) : null;
                                     if (!compiled) {
                                         compiled = compileHouseToRawBuffers(
                                             THREE,
@@ -473,61 +449,56 @@ function initIptuBuildingsMap() {
                                             }
                                         );
                                         if (!compiled) continue;
-                                        if (builtHouseCache.size > 6000) builtHouseCache.clear();
-                                        builtHouseCache.set(cacheKey, compiled);
                                         idbPutHouse(idb, cacheKey, compiled);
                                     }
                                     if (!Number.isFinite(compiled.cx) || !Number.isFinite(compiled.cy)) continue;
                                     const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([compiled.cx, compiled.cy], 0);
-                                    positioned.push({
+                                    chunkItems.push({
                                         compiled,
-                                        px: (houseMerc.x - originMerc.x) / mScale,
-                                        py: -(houseMerc.y - originMerc.y) / mScale,
+                                        px: (houseMerc.x - SESSION_ORIGIN.x) / SESSION_SCALE,
+                                        py: -(houseMerc.y - SESSION_ORIGIN.y) / SESSION_SCALE,
                                     });
+
+                                    if (chunkItems.length >= CHUNK_FLUSH_SIZE) {
+                                        flushChunk();
+                                    }
                                 }
 
-                                if (cursor < nearest.length) {
-                                    if (positioned.length >= nextFlushAt) {
-                                        flushBatch();
-                                        nextFlushAt += 240;
-                                    }
+                                setHudProgress(`Cache 3D: ${cursor.toLocaleString('pt-BR')} / ${prepared.length.toLocaleString('pt-BR')} casas`);
+
+                                if (cursor < prepared.length) {
                                     requestAnimationFrame(processChunk);
                                     return;
                                 }
 
-                                flushBatch();
+                                flushChunk();
+                                window.__ccdaeCity3dLoaded = true;
+                                setHudProgress(`Cidade 3D 100% em cache (${prepared.length.toLocaleString('pt-BR')} casas · 0ms ao mover)`);
                             };
 
                             requestAnimationFrame(processChunk);
                         } catch (err) {
-                            console.warn('Erro ao sincronizar casas 3D:', err);
+                            console.warn('Erro ao carregar cache 3D da cidade:', err);
                         }
                     };
 
                     m.on('moveend', syncInstances);
-                    m.on('sourcedata', (ev) => {
-                        if (ev.sourceId === 'iptu-buildings' && ev.isSourceLoaded) {
-                            syncInstances();
-                        }
-                    });
                     window.__iptuSyncLibrary3d = () => {
-                        this.lastSyncKey = '';
                         syncInstances();
-                        m.triggerRepaint();
                     };
                     syncInstances();
                 },
                 render(gl, options) {
-                    if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 15.0) return;
+                    if (!this.enabled || !this.renderer || map.getZoom() < 15.0) return;
                     const rawMatrix = options?.defaultProjectionData?.mainMatrix
                         ?? options?.modelViewProjectionMatrix
                         ?? options;
                     if (!rawMatrix) return;
 
                     if (gl.bindVertexArray) gl.bindVertexArray(null);
-                    const s = this.originScale;
+                    const s = SESSION_SCALE;
                     const worldTransform = new THREE.Matrix4()
-                        .makeTranslation(this.originMerc.x, this.originMerc.y, this.originMerc.z)
+                        .makeTranslation(SESSION_ORIGIN.x, SESSION_ORIGIN.y, SESSION_ORIGIN.z)
                         .scale(new THREE.Vector3(s, -s, s));
                     this.camera.projectionMatrix.fromArray(rawMatrix).multiply(worldTransform);
                     this.camera.matrixWorldInverse.identity();

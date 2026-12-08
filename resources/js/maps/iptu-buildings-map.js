@@ -234,16 +234,16 @@ function initIptuBuildingsMap() {
         if (typeof window.THREE !== 'undefined') {
             const THREE = window.THREE;
             const wallMaterials = {
-                residencial: new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8, metalness: 0.05 }),
-                comercial: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7, metalness: 0.12 }),
-                industrial: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75, metalness: 0.2 }),
+                residencial: new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.78, metalness: 0.05, side: THREE.DoubleSide }),
+                comercial: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.68, metalness: 0.12, side: THREE.DoubleSide }),
+                industrial: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72, metalness: 0.2, side: THREE.DoubleSide }),
             };
             const roofMaterials = {
-                residencial: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65, metalness: 0.08 }),
-                comercial: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.15 }),
-                industrial: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.2 }),
+                residencial: new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.6, metalness: 0.08, side: THREE.DoubleSide }),
+                comercial: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide }),
+                industrial: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide }),
             };
-            const edgeMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.35 });
+            const edgeMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.45 });
 
             const library3dLayer = {
                 id: 'iptu-library-3d-layer',
@@ -254,14 +254,19 @@ function initIptuBuildingsMap() {
                 camera: new THREE.Camera(),
                 renderer: null,
                 instanceGroup: new THREE.Group(),
+                originMerc: null,
+                originScale: 1,
                 lastSyncKey: '',
                 onAdd(m, gl) {
                     this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
                     this.renderer.autoClear = false;
-                    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 1.25));
-                    const sun = new THREE.DirectionalLight(0xffffff, 1.0);
-                    sun.position.set(0.4, 0.7, 0.9).normalize();
+                    this.scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+                    const sun = new THREE.DirectionalLight(0xffffff, 0.95);
+                    sun.position.set(120, -160, 260);
                     this.scene.add(sun);
+                    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.35);
+                    fillLight.position.set(-140, 120, 140);
+                    this.scene.add(fillLight);
                     this.scene.add(this.instanceGroup);
 
                     const syncInstances = () => {
@@ -289,6 +294,11 @@ function initIptuBuildingsMap() {
                         if (syncKey === this.lastSyncKey) return;
                         this.lastSyncKey = syncKey;
 
+                        const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
+                        const mScale = originMerc.meterInMercatorCoordinateUnits();
+                        this.originMerc = originMerc;
+                        this.originScale = mScale;
+
                         const nextGroup = new THREE.Group();
                         const seenIds = new Set();
 
@@ -306,13 +316,14 @@ function initIptuBuildingsMap() {
                             if (!Array.isArray(outer) || outer.length < 3) continue;
 
                             const anchorMerc = maplibregl.MercatorCoordinate.fromLngLat(outer[0], 0);
-                            const mScale = anchorMerc.meterInMercatorCoordinateUnits();
+                            const ax = (anchorMerc.x - originMerc.x) / mScale;
+                            const ay = -(anchorMerc.y - originMerc.y) / mScale;
 
                             const shape = new THREE.Shape();
                             outer.forEach((pt, idx) => {
                                 const ptMerc = maplibregl.MercatorCoordinate.fromLngLat(pt, 0);
                                 const x = (ptMerc.x - anchorMerc.x) / mScale;
-                                const y = (ptMerc.y - anchorMerc.y) / mScale;
+                                const y = -(ptMerc.y - anchorMerc.y) / mScale;
                                 if (idx === 0) shape.moveTo(x, y);
                                 else shape.lineTo(x, y);
                             });
@@ -322,15 +333,14 @@ function initIptuBuildingsMap() {
                             const roofGeo = new THREE.ExtrudeGeometry(shape, {
                                 depth: 0.45,
                                 bevelEnabled: true,
-                                bevelThickness: Math.min(1.2, Math.max(0.5, heightM * 0.2)),
+                                bevelThickness: Math.min(1.2, Math.max(0.5, heightM * 0.22)),
                                 bevelSize: 0.35,
                                 bevelSegments: 1,
                             });
 
                             const typ = p.typology === 'comercial' ? 'comercial' : (p.typology === 'industrial' ? 'industrial' : 'residencial');
                             const houseGroup = new THREE.Group();
-                            houseGroup.position.set(anchorMerc.x, anchorMerc.y, anchorMerc.z);
-                            houseGroup.scale.set(mScale, mScale, mScale);
+                            houseGroup.position.set(ax, ay, 0);
 
                             const wallMesh = new THREE.Mesh(wallGeo, wallMaterials[typ]);
                             wallMesh.frustumCulled = false;
@@ -364,8 +374,12 @@ function initIptuBuildingsMap() {
                     syncInstances();
                 },
                 render(gl, matrix) {
-                    if (!this.enabled || !this.renderer || map.getZoom() < 14.5) return;
-                    this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix);
+                    if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 14.5) return;
+                    const s = this.originScale;
+                    const worldTransform = new THREE.Matrix4()
+                        .makeTranslation(this.originMerc.x, this.originMerc.y, this.originMerc.z)
+                        .scale(new THREE.Vector3(s, -s, s));
+                    this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix).multiply(worldTransform);
                     this.renderer.resetState();
                     this.renderer.render(this.scene, this.camera);
                 },
@@ -635,6 +649,9 @@ function initIptuBuildingsMap() {
         ['iptu-properties-outline', 'iptu-properties-fill'].forEach((id) => {
             if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
         });
+        if (map.getLayer('iptu-buildings-fill')) {
+            map.setPaintProperty('iptu-buildings-fill', 'fill-opacity', visible ? 0.5 : 0);
+        }
     };
 
     document.getElementById('iptu-toggle-3d')?.addEventListener('change', (e) => {

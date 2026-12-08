@@ -185,7 +185,7 @@ export function createArchitecturalHouseGroup(THREE, rings, heightM = 6, typolog
         group.traverse((obj) => { obj.frustumCulled = false; });
     }
 
-    return { group, cx, cz };
+    return { group, cx, cy: cz, cz };
 }
 
 export class IptuBuildingViewer {

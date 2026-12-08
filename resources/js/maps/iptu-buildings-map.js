@@ -304,7 +304,8 @@ function initIptuBuildingsMap() {
                     this.scene.add(this.instanceGroup);
 
                     const syncInstances = () => {
-                        const toggle = document.getElementById('iptu-toggle-library-3d');
+                        try {
+                            const toggle = document.getElementById('iptu-toggle-library-3d');
                         this.enabled = toggle ? toggle.checked : true;
                         const active = this.enabled && m.getZoom() >= 15.5;
 
@@ -389,7 +390,9 @@ function initIptuBuildingsMap() {
                                 builtHouseCache.set(bid, built);
                             }
 
-                            const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, built.cy], 0);
+                            const latCenter = built.cy ?? built.cz;
+                            if (!Number.isFinite(built.cx) || !Number.isFinite(latCenter)) continue;
+                            const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, latCenter], 0);
                             const px = (houseMerc.x - originMerc.x) / mScale;
                             const py = -(houseMerc.y - originMerc.y) / mScale;
                             built.group.position.set(px, py, 0);
@@ -400,6 +403,9 @@ function initIptuBuildingsMap() {
                         this.scene.remove(this.instanceGroup);
                         this.instanceGroup = nextGroup;
                         this.scene.add(this.instanceGroup);
+                        } catch (err) {
+                            console.warn('Erro ao sincronizar casas 3D:', err);
+                        }
                     };
 
                     m.on('moveend', syncInstances);

@@ -373,13 +373,17 @@ function initIptuBuildingsMap() {
                     });
                     syncInstances();
                 },
-                render(gl, matrix) {
+                render(gl, options) {
                     if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 14.5) return;
+                    const rawMatrix = options?.defaultProjectionData?.mainMatrix
+                        ?? options?.modelViewProjectionMatrix
+                        ?? options;
+                    if (!rawMatrix) return;
                     const s = this.originScale;
                     const worldTransform = new THREE.Matrix4()
                         .makeTranslation(this.originMerc.x, this.originMerc.y, this.originMerc.z)
                         .scale(new THREE.Vector3(s, -s, s));
-                    this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix).multiply(worldTransform);
+                    this.camera.projectionMatrix = new THREE.Matrix4().fromArray(rawMatrix).multiply(worldTransform);
                     this.renderer.resetState();
                     this.renderer.render(this.scene, this.camera);
                 },

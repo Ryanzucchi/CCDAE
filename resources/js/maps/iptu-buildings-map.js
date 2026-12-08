@@ -353,7 +353,6 @@ function initIptuBuildingsMap() {
                         this.originScale = mScale;
 
                         const nextGroup = new THREE.Group();
-                        const dummy = new THREE.Object3D();
 
                         for (const [modelId, items] of byModel.entries()) {
                             let template;
@@ -363,6 +362,7 @@ function initIptuBuildingsMap() {
                                 continue;
                             }
                             template.updateMatrixWorld(true);
+                            const parts = [];
                             template.traverse((child) => {
                                 if (!child.isMesh || !child.geometry) return;
                                 const geom = child.geometry.clone();
@@ -370,22 +370,23 @@ function initIptuBuildingsMap() {
                                 const mat = Array.isArray(child.material)
                                     ? child.material.map((mt) => { mt.side = THREE.DoubleSide; return mt; })
                                     : (() => { child.material.side = THREE.DoubleSide; return child.material; })();
-                                const inst = new THREE.InstancedMesh(geom, mat, items.length);
-                                inst.frustumCulled = false;
+                                parts.push({ geom, mat });
+                            });
 
-                                items.forEach((it, idx) => {
-                                    const ptMerc = maplibregl.MercatorCoordinate.fromLngLat([it.lng, it.lat], 0);
-                                    const px = (ptMerc.x - originMerc.x) / mScale;
-                                    const py = -(ptMerc.y - originMerc.y) / mScale;
-                                    dummy.position.set(px, py, 0);
-                                    // GLB tem Y para cima; no espaço métrico MapLibre Z é para cima.
-                                    dummy.rotation.set(Math.PI / 2, it.rotRad, 0);
-                                    dummy.scale.set(it.sx, it.sy, it.sz);
-                                    dummy.updateMatrix();
-                                    inst.setMatrixAt(idx, dummy.matrix);
+                            items.slice(0, 45).forEach((it) => {
+                                const ptMerc = maplibregl.MercatorCoordinate.fromLngLat([it.lng, it.lat], 0);
+                                const px = (ptMerc.x - originMerc.x) / mScale;
+                                const py = -(ptMerc.y - originMerc.y) / mScale;
+                                const house = new THREE.Group();
+                                house.position.set(px, py, 0);
+                                house.rotation.set(Math.PI / 2, it.rotRad, 0);
+                                house.scale.set(it.sx, it.sy, it.sz);
+                                parts.forEach(({ geom, mat }) => {
+                                    const mesh = new THREE.Mesh(geom, mat);
+                                    mesh.frustumCulled = false;
+                                    house.add(mesh);
                                 });
-                                inst.instanceMatrix.needsUpdate = true;
-                                nextGroup.add(inst);
+                                nextGroup.add(house);
                             });
                         }
 

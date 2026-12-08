@@ -9,26 +9,39 @@
 <x-filament-panels::page>
     <style>
         .chronos-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-        .chronos-card { background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 0.75rem; padding: 1rem 1.25rem; }
-        .chronos-kpi-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 0.35rem; }
-        .chronos-kpi-value { font-size: 1.55rem; font-weight: 700; color: #f8fafc; line-height: 1.2; }
-        .chronos-kpi-sub { font-size: 0.8rem; color: #cbd5e1; margin-top: 0.3rem; }
+        @media (min-width: 1024px) { .chronos-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .chronos-card { background: #ffffff; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.75rem; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); }
+        .dark .chronos-card { background: rgba(15, 23, 42, 0.75); border-color: rgba(148, 163, 184, 0.2); box-shadow: none; }
+        .chronos-kpi-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 0.35rem; }
+        .dark .chronos-kpi-title { color: #94a3b8; }
+        .chronos-kpi-value { font-size: 1.55rem; font-weight: 700; color: #0f172a; line-height: 1.2; }
+        .dark .chronos-kpi-value { color: #f8fafc; }
+        .chronos-kpi-sub { font-size: 0.8rem; color: #475569; margin-top: 0.3rem; }
+        .dark .chronos-kpi-sub { color: #cbd5e1; }
         .chronos-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; justify-content: space-between; }
         .chronos-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
         .chronos-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 190px; }
-        .chronos-field label { font-size: 0.75rem; font-weight: 600; color: #cbd5e1; }
-        .chronos-select { background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.875rem; }
-        .chronos-mode-group { display: inline-flex; border-radius: 0.5rem; overflow: hidden; border: 1px solid rgba(99, 102, 241, 0.4); }
-        .chronos-mode-btn { padding: 0.45rem 0.9rem; font-size: 0.82rem; font-weight: 600; background: #0f172a; color: #cbd5e1; border: none; cursor: pointer; transition: all .15s; }
+        .chronos-field label { font-size: 0.75rem; font-weight: 600; color: #334155; }
+        .dark .chronos-field label { color: #cbd5e1; }
+        .chronos-select { background: #ffffff; color: #0f172a; border: 1px solid rgba(148, 163, 184, 0.45); border-radius: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.875rem; }
+        .dark .chronos-select { background: #0f172a; color: #f8fafc; border-color: rgba(148, 163, 184, 0.3); }
+        .chronos-mode-group { display: inline-flex; border-radius: 0.5rem; overflow: hidden; border: 1px solid rgba(99, 102, 241, 0.45); }
+        .chronos-mode-btn { padding: 0.45rem 0.9rem; font-size: 0.82rem; font-weight: 600; background: #f8fafc; color: #334155; border: none; cursor: pointer; transition: all .15s; }
+        .dark .chronos-mode-btn { background: #0f172a; color: #cbd5e1; }
         .chronos-mode-btn.active { background: #4f46e5; color: #ffffff; }
         .chronos-table-wrap { overflow-x: auto; }
-        .chronos-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-        .chronos-table th, .chronos-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid rgba(148, 163, 184, 0.14); text-align: left; }
-        .chronos-table th { color: #94a3b8; font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+        .chronos-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; color: #0f172a; }
+        .dark .chronos-table { color: #e2e8f0; }
+        .chronos-table th, .chronos-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid rgba(148, 163, 184, 0.2); text-align: left; }
+        .chronos-table th { color: #64748b; font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+        .dark .chronos-table th { color: #94a3b8; }
         .chronos-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; }
-        .chronos-badge-ok { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-        .chronos-badge-warn { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-        .chronos-badge-indigo { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+        .chronos-badge-ok { background: rgba(16, 185, 129, 0.16); color: #047857; }
+        .dark .chronos-badge-ok { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+        .chronos-badge-warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+        .dark .chronos-badge-warn { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .chronos-badge-indigo { background: rgba(99, 102, 241, 0.16); color: #4338ca; }
+        .dark .chronos-badge-indigo { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
         .chronos-chart-box { position: relative; height: 380px; width: 100%; }
     </style>
 
@@ -324,6 +337,11 @@
                     });
                 }
 
+                const isDark = document.documentElement.classList.contains('dark');
+                const tickColor = isDark ? '#94a3b8' : '#475569';
+                const legendColor = isDark ? '#cbd5e1' : '#334155';
+                const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.22)';
+
                 chronosChartInstance = new Chart(canvas.getContext('2d'), {
                     type: 'line',
                     data: {
@@ -335,11 +353,11 @@
                         maintainAspectRatio: false,
                         interaction: { mode: 'index', intersect: false },
                         plugins: {
-                            legend: { labels: { color: '#cbd5e1' } },
+                            legend: { labels: { color: legendColor } },
                         },
                         scales: {
-                            x: { ticks: { color: '#94a3b8', maxRotation: 45 }, grid: { color: 'rgba(148,163,184,0.1)' } },
-                            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+                            x: { ticks: { color: tickColor, maxRotation: 45 }, grid: { color: gridColor } },
+                            y: { ticks: { color: tickColor }, grid: { color: gridColor } },
                         },
                     },
                 });

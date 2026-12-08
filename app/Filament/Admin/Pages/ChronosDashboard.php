@@ -183,7 +183,7 @@ class ChronosDashboard extends Page
         $supportsDistrito = ! in_array($this->selectedSerie, ['transito_velocidade', 'transito_congestionamento'], true);
         $distritoId = $supportsDistrito ? $this->selectedDistrito : null;
 
-        $realPoints = $service->loadRealSeries($this->selectedSerie, $distritoId, 96);
+        $realPoints = $service->loadRealSeries($this->selectedSerie, $distritoId, 48);
 
         $forecasts = ChronosForecast::query()
             ->where('serie', $this->selectedSerie)

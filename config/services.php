@@ -42,4 +42,10 @@ return [
         ),
     ],
 
+    'chronos' => [
+        'url' => env('CHRONOS_URL', 'http://chronos-chronos-1:8000'),
+        'timeout' => (int) env('CHRONOS_TIMEOUT_SECONDS', 45),
+        'allow_simulated_fallback' => filter_var(env('ALLOW_SIMULATED_TRAFFIC_FALLBACK', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

@@ -29,6 +29,8 @@ class CollectClimateData implements ShouldQueue
                 return false;
             }
         });
+
+        RunChronosForecastJob::dispatch('climate');
     }
 
     protected function processBatch($distritos, ClimateSimulationService $simulationService)
@@ -88,16 +90,22 @@ class CollectClimateData implements ShouldQueue
         }
 
         try {
+            $allowSimulated = (bool) config('services.chronos.allow_simulated_fallback', false);
+
             $weatherOrigin = ($weatherResponse && $weatherResponse->successful()) ? 'real' : 'simulado';
             if ($weatherResponse && $weatherResponse->successful()) {
                 $weatherData = $weatherResponse->json();
                 if (count($distritos) === 1) {
                     $weatherData = [$weatherData];
                 }
-            } else {
+            } elseif ($allowSimulated) {
                 $statusStr = $weatherResponse ? (string) $weatherResponse->status() : 'Timeout/Erro';
                 Log::warning("API Open-Meteo de clima indisponível ou rate limit (Status: {$statusStr}). Usando simulação para lote.");
                 $weatherData = $simulationService->generateWeatherData($distritos);
+            } else {
+                $statusStr = $weatherResponse ? (string) $weatherResponse->status() : 'Timeout/Erro';
+                Log::warning("API Open-Meteo de clima indisponível (Status: {$statusStr}) e fallback simulado desabilitado.");
+                $weatherData = [];
             }
 
             $airOrigin = ($aqResponse && $aqResponse->successful()) ? 'real' : 'simulado';
@@ -106,10 +114,14 @@ class CollectClimateData implements ShouldQueue
                 if (count($distritos) === 1) {
                     $aqData = [$aqData];
                 }
-            } else {
+            } elseif ($allowSimulated) {
                 $statusStr = $aqResponse ? (string) $aqResponse->status() : 'Timeout/Erro';
                 Log::warning("API Open-Meteo de qualidade do ar indisponível ou rate limit (Status: {$statusStr}). Usando simulação para lote.");
                 $aqData = $simulationService->generateAirQualityData($distritos);
+            } else {
+                $statusStr = $aqResponse ? (string) $aqResponse->status() : 'Timeout/Erro';
+                Log::warning("API Open-Meteo de qualidade do ar indisponível (Status: {$statusStr}) e fallback simulado desabilitado.");
+                $aqData = [];
             }
 
             $temps = [];

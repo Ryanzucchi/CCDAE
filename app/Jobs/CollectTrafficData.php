@@ -41,11 +41,22 @@ class CollectTrafficData implements ShouldBeUnique, ShouldQueue
                 activity()->useLog('traffic_collection')->withProperties($metrics)
                     ->log("TomTom Vector Flow: {$metrics['tiles']} tiles, {$metrics['segments']} segmentos, {$metrics['matched']} associados.");
                 if ($metrics['tiles'] > 0 || $metrics['requests'] === 0) {
+                    RunChronosForecastJob::dispatch('traffic');
+
                     return;
                 }
             } catch (\Throwable $exception) {
-                Log::error('Falha na coleta TomTom Vector Flow; ativando fallback CCDAE.', ['erro' => $exception->getMessage()]);
+                Log::error('Falha na coleta TomTom Vector Flow.', ['erro' => $exception->getMessage()]);
             }
+        }
+
+        if (! config('services.chronos.allow_simulated_fallback', false)) {
+            Log::error('Provedor de trânsito indisponível e fallback simulado desabilitado. Nenhum dado simulado foi gravado.');
+            activity()
+                ->useLog('traffic_collection')
+                ->log('Coleta de trânsito ignorada: provedor real indisponível e fallback simulado desabilitado.');
+
+            return;
         }
 
         // Fallback identificado, sem novas chamadas ponto a ponto ao provedor.

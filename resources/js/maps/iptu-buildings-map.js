@@ -80,7 +80,8 @@ function initIptuBuildingsMap() {
             : 'Base: OpenStreetMap';
         const imgOpt = document.getElementById('iptu-imagery-layer')?.selectedOptions?.[0];
         const imgText = imgOpt && imgOpt.value ? ` | + ${imgOpt.dataset.meta || imgOpt.textContent}` : '';
-        hudEl.textContent = `Zoom: ${map.getZoom().toFixed(1)}x · Inclinação: ${Math.round(map.getPitch())}° · ${baseMode}${imgText}`;
+        const cacheNote = hudEl.dataset.cacheNote ? ` · ${hudEl.dataset.cacheNote}` : '';
+        hudEl.textContent = `Zoom: ${map.getZoom().toFixed(1)}x · Inclinação: ${Math.round(map.getPitch())}° · ${baseMode}${imgText}${cacheNote}`;
     };
     map.on('move', updateHud);
     map.on('load', updateHud);

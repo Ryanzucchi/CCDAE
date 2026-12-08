@@ -134,17 +134,25 @@ class BuildingController extends Controller
 
     public function geojson(Request $request): JsonResponse
     {
+        $loadAll = $request->boolean('all');
         $bbox = BoundingBox::parse((string) $request->query('bbox', ''), 0.15);
         $includeLots = $request->boolean('include_lots') ? '1' : '0';
-        $cacheKey = 'iptu:geojson:v2:'.$includeLots.':'.implode(',', array_map(fn ($v) => number_format((float) $v, 4, '.', ''), $bbox));
+        $cacheKey = $loadAll
+            ? 'iptu:geojson:all:v1'
+            : 'iptu:geojson:v2:'.$includeLots.':'.implode(',', array_map(fn ($v) => number_format((float) $v, 4, '.', ''), $bbox));
 
-        $fc = Cache::remember($cacheKey, now()->addMinutes(30), function () use ($bbox, $request): array {
-            $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'roof_shape', 'data_origin', 'has_3d_model'])->limit(6000);
+        $fc = Cache::remember($cacheKey, now()->addHours(6), function () use ($bbox, $request, $loadAll): array {
+            $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'roof_shape', 'data_origin', 'has_3d_model']);
+            if (! $loadAll) {
+                $query->limit(6000);
+            }
 
             if (DB::getDriverName() === 'pgsql') {
                 $query->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson')
-                    ->whereNotNull('geometry')
-                    ->whereRaw('geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
+                    ->whereNotNull('geometry');
+                if (! $loadAll) {
+                    $query->whereRaw('geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326)', $bbox);
+                }
             } else {
                 $query->addSelect('geometry as geometry_geojson')->whereNotNull('geometry');
             }

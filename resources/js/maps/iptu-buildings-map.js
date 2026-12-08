@@ -277,6 +277,7 @@ function initIptuBuildingsMap() {
         if (typeof window.THREE !== 'undefined') {
             const THREE = window.THREE;
             const builtHouseCache = new Map();
+            let activeJobId = 0;
             const library3dLayer = {
                 id: 'iptu-library-3d-layer',
                 type: 'custom',
@@ -303,106 +304,132 @@ function initIptuBuildingsMap() {
                     this.scene.add(fillLight);
                     this.scene.add(this.instanceGroup);
 
+                    const disposeGroup = (grp) => {
+                        grp?.traverse((obj) => {
+                            if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+                        });
+                    };
+
                     const syncInstances = () => {
                         try {
                             const toggle = document.getElementById('iptu-toggle-library-3d');
-                        this.enabled = toggle ? toggle.checked : true;
-                        const active = this.enabled && m.getZoom() >= 15.5;
+                            this.enabled = toggle ? toggle.checked : true;
+                            const active = this.enabled && m.getZoom() >= 15.0;
 
-                        if (m.getLayer('iptu-buildings-3d')) {
-                            m.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', active ? 0.08 : 0.92);
-                        }
-                        if (m.getLayer('iptu-buildings-3d-roof')) {
-                            m.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', active ? 0 : 0.96);
-                        }
-                        if (active && m.getTerrain()) {
-                            m.setTerrain(null);
-                        }
-
-                        if (!active) {
-                            this.instanceGroup.clear();
-                            this.lastSyncKey = '';
-                            return;
-                        }
-
-                        const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] });
-                        if (!feats.length) return;
-
-                        const c = m.getCenter();
-                        const seenIds = new Set();
-                        const candidates = [];
-
-                        for (const f of feats) {
-                            const p = f.properties || {};
-                            const bid = String(p.id || f.id || '');
-                            if (!bid || seenIds.has(bid)) continue;
-                            seenIds.add(bid);
-
-                            const geom = f.geometry;
-                            if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
-                            const rings = geom.type === 'MultiPolygon' ? geom.coordinates?.[0] : geom.coordinates;
-                            const rawOuter = rings?.[0];
-                            if (!Array.isArray(rawOuter)) continue;
-                            const outer = rawOuter.filter((pt) => Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])));
-                            if (outer.length < 3) continue;
-
-                            const cx = outer.reduce((s, pt) => s + Number(pt[0]), 0) / outer.length;
-                            const cy = outer.reduce((s, pt) => s + Number(pt[1]), 0) / outer.length;
-                            if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
-                            const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
-                            candidates.push({ bid, p, rings: [outer], cx, cy, dist2 });
-                        }
-
-                        candidates.sort((a, b) => a.dist2 - b.dist2);
-                        const nearest = candidates.slice(0, 28);
-
-                        const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.map(n => n.bid).join(',')}`;
-                        if (syncKey === this.lastSyncKey) return;
-                        this.lastSyncKey = syncKey;
-
-                        const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
-                        const mScale = originMerc.meterInMercatorCoordinateUnits();
-                        this.originMerc = originMerc;
-                        this.originScale = mScale;
-
-                        const nextGroup = new THREE.Group();
-                        for (const item of nearest) {
-                            const { bid, p, rings } = item;
-                            let built = builtHouseCache.get(bid);
-                            if (!built) {
-                                built = createArchitecturalHouseGroup(
-                                    THREE,
-                                    rings,
-                                    p.estimated_height_m || 5.5,
-                                    p.typology || 'residencial',
-                                    {
-                                        floors_count: p.floors_count,
-                                        roof_shape: p.roof_shape,
-                                        doubleSide: true,
-                                        toMetric: (pt, rcx, rcz, sx, sz) => ({
-                                            x: (pt[0] - rcx) * sx,
-                                            y: (pt[1] - rcz) * sz,
-                                        }),
-                                    }
-                                );
-                                if (!built) continue;
-                                if (builtHouseCache.size > 200) builtHouseCache.clear();
-                                builtHouseCache.set(bid, built);
+                            if (m.getLayer('iptu-buildings-3d')) {
+                                m.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', active ? 0.08 : 0.92);
+                            }
+                            if (m.getLayer('iptu-buildings-3d-roof')) {
+                                m.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', active ? 0 : 0.96);
+                            }
+                            if (active && m.getTerrain()) {
+                                m.setTerrain(null);
                             }
 
-                            const latCenter = built.cy ?? built.cz;
-                            if (!Number.isFinite(built.cx) || !Number.isFinite(latCenter)) continue;
-                            const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, latCenter], 0);
-                            const px = (houseMerc.x - originMerc.x) / mScale;
-                            const py = -(houseMerc.y - originMerc.y) / mScale;
-                            built.group.position.set(px, py, 0);
-                            built.group.rotation.set(Math.PI / 2, 0, 0);
-                            nextGroup.add(built.group);
-                        }
+                            if (!active) {
+                                activeJobId++;
+                                disposeGroup(this.instanceGroup);
+                                this.instanceGroup.clear();
+                                this.lastSyncKey = '';
+                                return;
+                            }
 
-                        this.scene.remove(this.instanceGroup);
-                        this.instanceGroup = nextGroup;
-                        this.scene.add(this.instanceGroup);
+                            const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] });
+                            if (!feats.length) return;
+
+                            const c = m.getCenter();
+                            const seenIds = new Set();
+                            const candidates = [];
+
+                            for (const f of feats) {
+                                const p = f.properties || {};
+                                const bid = String(p.id || f.id || '');
+                                if (!bid || seenIds.has(bid)) continue;
+                                seenIds.add(bid);
+
+                                const geom = f.geometry;
+                                if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
+                                const rings = geom.type === 'MultiPolygon' ? geom.coordinates?.[0] : geom.coordinates;
+                                const rawOuter = rings?.[0];
+                                if (!Array.isArray(rawOuter)) continue;
+                                const outer = rawOuter.filter((pt) => Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])));
+                                if (outer.length < 3) continue;
+
+                                const cx = outer.reduce((s, pt) => s + Number(pt[0]), 0) / outer.length;
+                                const cy = outer.reduce((s, pt) => s + Number(pt[1]), 0) / outer.length;
+                                if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+                                const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
+                                candidates.push({ bid, p, rings: [outer], cx, cy, dist2 });
+                            }
+
+                            candidates.sort((a, b) => a.dist2 - b.dist2);
+                            const nearest = candidates.slice(0, 150);
+
+                            const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}:${nearest[0]?.bid || ''}`;
+                            if (syncKey === this.lastSyncKey) return;
+                            this.lastSyncKey = syncKey;
+
+                            const jobId = ++activeJobId;
+                            const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
+                            const mScale = originMerc.meterInMercatorCoordinateUnits();
+                            const positioned = [];
+                            let cursor = 0;
+
+                            // Time-slicing: constrói 20 casas por frame para nunca travar a UI
+                            const processChunk = () => {
+                                if (jobId !== activeJobId) return;
+                                const end = Math.min(cursor + 20, nearest.length);
+
+                                for (; cursor < end; cursor++) {
+                                    const { bid, p, rings } = nearest[cursor];
+                                    let built = builtHouseCache.get(bid);
+                                    if (!built) {
+                                        built = createArchitecturalHouseGroup(
+                                            THREE,
+                                            rings,
+                                            p.estimated_height_m || 5.5,
+                                            p.typology || 'residencial',
+                                            {
+                                                floors_count: p.floors_count,
+                                                roof_shape: p.roof_shape,
+                                                doubleSide: true,
+                                                skipEdges: true,
+                                                toMetric: (pt, rcx, rcz, sx, sz) => ({
+                                                    x: (pt[0] - rcx) * sx,
+                                                    y: (pt[1] - rcz) * sz,
+                                                }),
+                                            }
+                                        );
+                                        if (!built) continue;
+                                        if (builtHouseCache.size > 400) builtHouseCache.clear();
+                                        builtHouseCache.set(bid, built);
+                                    }
+                                    const latCenter = built.cy ?? built.cz;
+                                    if (!Number.isFinite(built.cx) || !Number.isFinite(latCenter)) continue;
+                                    const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, latCenter], 0);
+                                    positioned.push({
+                                        group: built.group,
+                                        px: (houseMerc.x - originMerc.x) / mScale,
+                                        py: -(houseMerc.y - originMerc.y) / mScale,
+                                    });
+                                }
+
+                                if (cursor < nearest.length) {
+                                    requestAnimationFrame(processChunk);
+                                    return;
+                                }
+
+                                const batchGroup = buildBatchedCityGroup(THREE, positioned);
+                                this.originMerc = originMerc;
+                                this.originScale = mScale;
+                                this.scene.remove(this.instanceGroup);
+                                disposeGroup(this.instanceGroup);
+                                this.instanceGroup = batchGroup;
+                                this.scene.add(this.instanceGroup);
+                                m.triggerRepaint();
+                            };
+
+                            requestAnimationFrame(processChunk);
                         } catch (err) {
                             console.warn('Erro ao sincronizar casas 3D:', err);
                         }
@@ -422,7 +449,7 @@ function initIptuBuildingsMap() {
                     syncInstances();
                 },
                 render(gl, options) {
-                    if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 15.5) return;
+                    if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 15.0) return;
                     const rawMatrix = options?.defaultProjectionData?.mainMatrix
                         ?? options?.modelViewProjectionMatrix
                         ?? options;

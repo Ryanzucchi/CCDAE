@@ -25,7 +25,7 @@ function initIptuBuildingsMap() {
         ),
         center,
         zoom,
-        maxZoom: 22,
+        maxZoom: 19.5,
         pitch: 45,
         bearing: -12,
         antialias: true,
@@ -132,18 +132,22 @@ function initIptuBuildingsMap() {
         map.addSource('iptu-distritos', {
             type: 'vector',
             url: martinTilejsonUrl(martinBase, 'distritos'),
+            maxzoom: 18,
         });
         map.addSource('iptu-blocks', {
             type: 'vector',
             url: martinTilejsonUrl(martinBase, 'iptu_blocks'),
+            maxzoom: 18,
         });
         map.addSource('iptu-properties', {
             type: 'vector',
             url: martinTilejsonUrl(martinBase, 'iptu_properties'),
+            maxzoom: 18,
         });
         map.addSource('iptu-buildings', {
             type: 'vector',
             url: martinTilejsonUrl(martinBase, 'iptu_buildings'),
+            maxzoom: 18,
         });
 
         map.addLayer({
@@ -269,19 +273,170 @@ function initIptuBuildingsMap() {
             },
         });
 
-        map.addLayer({
-            id: 'iptu-buildings-3d-windows',
-            type: 'fill-extrusion',
-            source: 'iptu-buildings',
-            'source-layer': 'iptu_buildings',
-            minzoom: 15,
-            paint: {
-                'fill-extrusion-color': '#1e3a5f',
-                'fill-extrusion-base': 1.35,
-                'fill-extrusion-height': 2.55,
-                'fill-extrusion-opacity': 0.85,
-            },
-        });
+        // Camada WebGL2 Three.js InstancedMesh para renderizar os modelos GLB reais no mapa (zoom >= 15.0)
+        if (typeof window.THREE !== 'undefined' && viewer.library) {
+            const THREE = window.THREE;
+            const library3dLayer = {
+                id: 'iptu-library-3d-layer',
+                type: 'custom',
+                renderingMode: '3d',
+                enabled: true,
+                scene: new THREE.Scene(),
+                camera: new THREE.Camera(),
+                renderer: null,
+                instanceGroup: new THREE.Group(),
+                originMerc: null,
+                originScale: 1,
+                lastSyncKey: '',
+                onAdd(m, gl) {
+                    this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
+                    this.renderer.autoClear = false;
+                    this.camera.matrixAutoUpdate = false;
+                    this.camera.matrixWorldInverse.identity();
+                    this.scene.add(new THREE.AmbientLight(0xffffff, 0.95));
+                    const sun = new THREE.DirectionalLight(0xffffff, 1.0);
+                    sun.position.set(120, -160, 260);
+                    this.scene.add(sun);
+                    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
+                    fillLight.position.set(-140, 120, 140);
+                    this.scene.add(fillLight);
+                    this.scene.add(this.instanceGroup);
+
+                    const syncInstances = async () => {
+                        const toggle = document.getElementById('iptu-toggle-library-3d');
+                        this.enabled = toggle ? toggle.checked : true;
+                        const active = this.enabled && m.getZoom() >= 15.0;
+
+                        if (m.getLayer('iptu-buildings-3d')) {
+                            m.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', active ? 0.08 : 0.92);
+                        }
+                        if (m.getLayer('iptu-buildings-3d-roof')) {
+                            m.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', active ? 0 : 0.96);
+                        }
+                        if (active && m.getTerrain()) {
+                            m.setTerrain(null);
+                        }
+
+                        if (!active) {
+                            this.instanceGroup.clear();
+                            this.lastSyncKey = '';
+                            m.triggerRepaint();
+                            return;
+                        }
+
+                        const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] }).slice(0, 300);
+                        const c = m.getCenter();
+                        const byModel = new Map();
+                        const seenIds = new Set();
+
+                        for (const f of feats) {
+                            const p = f.properties || {};
+                            const bid = p.id || `${f.id || ''}`;
+                            if (bid && seenIds.has(bid)) continue;
+                            if (bid) seenIds.add(bid);
+
+                            const modelId = p.library_model_id;
+                            const lng = Number(p.anchor_lng);
+                            const lat = Number(p.anchor_lat);
+                            if (!modelId || !Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+                            if (!byModel.has(modelId)) byModel.set(modelId, []);
+                            byModel.get(modelId).push({
+                                lng,
+                                lat,
+                                sx: Number(p.model_scale_x) || 1,
+                                sy: Number(p.model_scale_y) || 1,
+                                sz: Number(p.model_scale_z) || 1,
+                                rotRad: ((Number(p.model_rotation_deg) || 0) * Math.PI) / 180,
+                            });
+                        }
+
+                        const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${seenIds.size}:${byModel.size}`;
+                        if (syncKey === this.lastSyncKey) return;
+                        this.lastSyncKey = syncKey;
+
+                        const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
+                        const mScale = originMerc.meterInMercatorCoordinateUnits();
+                        this.originMerc = originMerc;
+                        this.originScale = mScale;
+
+                        const nextGroup = new THREE.Group();
+                        const dummy = new THREE.Object3D();
+
+                        for (const [modelId, items] of byModel.entries()) {
+                            let template;
+                            try {
+                                template = await viewer.library.loadTemplate(modelId);
+                            } catch {
+                                continue;
+                            }
+                            template.updateMatrixWorld(true);
+                            template.traverse((child) => {
+                                if (!child.isMesh || !child.geometry) return;
+                                const geom = child.geometry.clone();
+                                geom.applyMatrix4(child.matrixWorld);
+                                const mat = Array.isArray(child.material)
+                                    ? child.material.map((mt) => { mt.side = THREE.DoubleSide; return mt; })
+                                    : (() => { child.material.side = THREE.DoubleSide; return child.material; })();
+                                const inst = new THREE.InstancedMesh(geom, mat, items.length);
+                                inst.frustumCulled = false;
+
+                                items.forEach((it, idx) => {
+                                    const ptMerc = maplibregl.MercatorCoordinate.fromLngLat([it.lng, it.lat], 0);
+                                    const px = (ptMerc.x - originMerc.x) / mScale;
+                                    const py = -(ptMerc.y - originMerc.y) / mScale;
+                                    dummy.position.set(px, py, 0);
+                                    dummy.rotation.set(Math.PI / 2, it.rotRad, 0);
+                                    dummy.scale.set(it.sx, it.sy, it.sz);
+                                    dummy.updateMatrix();
+                                    inst.setMatrixAt(idx, dummy.matrix);
+                                });
+                                inst.instanceMatrix.needsUpdate = true;
+                                nextGroup.add(inst);
+                            });
+                        }
+
+                        this.scene.remove(this.instanceGroup);
+                        this.instanceGroup = nextGroup;
+                        this.scene.add(this.instanceGroup);
+                        m.triggerRepaint();
+                    };
+
+                    m.on('moveend', syncInstances);
+                    m.on('idle', syncInstances);
+                    window.__iptuSyncLibrary3d = () => {
+                        this.lastSyncKey = '';
+                        syncInstances();
+                    };
+                    syncInstances();
+                },
+                render(gl, options) {
+                    if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 15.0) return;
+                    const rawMatrix = options?.defaultProjectionData?.mainMatrix
+                        ?? options?.modelViewProjectionMatrix
+                        ?? options;
+                    if (!rawMatrix) return;
+
+                    if (gl.bindVertexArray) gl.bindVertexArray(null);
+                    const s = this.originScale;
+                    const worldTransform = new THREE.Matrix4()
+                        .makeTranslation(this.originMerc.x, this.originMerc.y, this.originMerc.z)
+                        .scale(new THREE.Vector3(s, -s, s));
+                    this.camera.projectionMatrix.fromArray(rawMatrix).multiply(worldTransform);
+                    this.camera.matrixWorldInverse.identity();
+                    const canvas = map.getCanvas();
+                    this.renderer.setViewport(0, 0, canvas.width, canvas.height);
+                    this.renderer.resetState();
+                    gl.disable(gl.STENCIL_TEST);
+                    gl.disable(gl.SCISSOR_TEST);
+                    gl.disable(gl.CULL_FACE);
+                    gl.enable(gl.DEPTH_TEST);
+                    gl.depthMask(true);
+                    gl.depthFunc(gl.LEQUAL);
+                    this.renderer.render(this.scene, this.camera);
+                },
+            };
+            map.addLayer(library3dLayer);
+        }
 
         const syncAllLayerToggles = () => {
             const show3d = document.getElementById('iptu-toggle-3d')?.checked ?? true;
@@ -300,14 +455,9 @@ function initIptuBuildingsMap() {
             });
             if (map.getLayer('iptu-buildings-3d')) {
                 map.setLayoutProperty('iptu-buildings-3d', 'visibility', (show3d || showLibrary3d) ? 'visible' : 'none');
-                map.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', 0.92);
             }
             if (map.getLayer('iptu-buildings-3d-roof')) {
                 map.setLayoutProperty('iptu-buildings-3d-roof', 'visibility', showLibrary3d ? 'visible' : 'none');
-                map.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', 0.96);
-            }
-            if (map.getLayer('iptu-buildings-3d-windows')) {
-                map.setLayoutProperty('iptu-buildings-3d-windows', 'visibility', showLibrary3d ? 'visible' : 'none');
             }
             map.triggerRepaint();
         };

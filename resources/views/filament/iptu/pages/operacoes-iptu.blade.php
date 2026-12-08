@@ -33,7 +33,7 @@
             <div>
                 <label class="mb-1 block text-xs font-medium text-gray-500">Limite por Lote</label>
                 <x-filament::input.wrapper>
-                    <x-filament::input type="number" wire:model="batchLimit" min="1" max="5000" />
+                    <x-filament::input type="number" wire:model="batchLimit" min="1" max="100000" />
                 </x-filament::input.wrapper>
             </div>
         </div>

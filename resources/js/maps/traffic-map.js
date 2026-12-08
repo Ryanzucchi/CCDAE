@@ -174,7 +174,7 @@ class TrafficMapController {
                 { color: TRAFFIC_COLORS.moderado, label: 'Moderado', value: '20–40' },
                 { color: TRAFFIC_COLORS.intenso, label: 'Intenso', value: '10–20' },
                 { color: TRAFFIC_COLORS.parado, label: 'Parado', value: '< 10' },
-                { color: '#111827', label: '→ sentido único', value: '↔ mão dupla' },
+                { color: '#94a3b8', label: '→ sentido único', value: '↔ mão dupla' },
             ],
         }), 'top-right');
         this.map.on('load', () => this.onLoad());

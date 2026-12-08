@@ -74,6 +74,7 @@ export function rasterFallbackStyle(tileUrl, attribution, dark = isDarkTheme(), 
                 type: 'raster',
                 tiles: [activeTileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
                 tileSize: 256,
+                maxzoom: 19,
                 attribution: attribution || '&copy; OpenStreetMap contributors',
             },
         },
@@ -147,7 +148,7 @@ function addTerrain(map, container) {
 }
 
 export function createMap(container, options = {}) {
-    const center = parseJson(container.dataset.center, options.center ?? [-47.9292, -15.7801]);
+    const center = parseJson(container.dataset.center, options.center ?? [-57.6789, -16.0714]);
     const styleUrl = container.dataset.styleUrl;
     const rasterTileUrl = container.dataset.rasterTileUrl;
     const rasterDarkTileUrl = container.dataset.rasterDarkTileUrl;

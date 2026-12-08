@@ -4,8 +4,8 @@ return [
     'engine' => env('MAP_ENGINE', 'maplibre'),
 
     'center' => [
-        'latitude' => (float) env('MAP_CENTER_LATITUDE', -15.7801),
-        'longitude' => (float) env('MAP_CENTER_LONGITUDE', -47.9292),
+        'latitude' => (float) env('MAP_CENTER_LATITUDE', -16.0714),
+        'longitude' => (float) env('MAP_CENTER_LONGITUDE', -57.6789),
     ],
 
     'zoom' => (float) env('MAP_DEFAULT_ZOOM', 4),

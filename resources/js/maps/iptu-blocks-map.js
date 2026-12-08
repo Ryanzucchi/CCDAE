@@ -285,5 +285,9 @@ function bootAllQuadrasMaps() {
     document.querySelectorAll('[data-quadras-map="true"]').forEach(initQuadrasMap);
 }
 
-document.addEventListener('DOMContentLoaded', bootAllQuadrasMaps);
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootAllQuadrasMaps);
+} else {
+    bootAllQuadrasMaps();
+}
 document.addEventListener('livewire:navigated', bootAllQuadrasMaps);

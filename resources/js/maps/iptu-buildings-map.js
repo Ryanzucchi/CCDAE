@@ -1,5 +1,5 @@
 import { maplibregl, martinTilejsonUrl, rasterFallbackStyle } from './maplibre/base-map';
-import { IptuBuildingViewer, createArchitecturalHouseGroup } from './three/iptu-building-viewer';
+import { IptuBuildingViewer } from './three/iptu-building-viewer';
 
 function initIptuBuildingsMap() {
     const container = document.getElementById('iptu-buildings-map');
@@ -269,158 +269,19 @@ function initIptuBuildingsMap() {
             },
         });
 
-        // Camada WebGL2 Three.js para renderizar os modelos GLB reais da Biblioteca 3D no mapa (zoom >= 15.0)
-        if (typeof window.THREE !== 'undefined' && viewer.library) {
-            const THREE = window.THREE;
-            const library3dLayer = {
-                id: 'iptu-library-3d-layer',
-                type: 'custom',
-                renderingMode: '3d',
-                enabled: true,
-                scene: new THREE.Scene(),
-                camera: new THREE.Camera(),
-                renderer: null,
-                instanceGroup: new THREE.Group(),
-                originMerc: null,
-                originScale: 1,
-                lastSyncKey: '',
-                onAdd(m, gl) {
-                    this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
-                    this.renderer.autoClear = false;
-                    this.camera.matrixAutoUpdate = false;
-                    this.camera.matrixWorldInverse.identity();
-                    this.scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-                    const sun = new THREE.DirectionalLight(0xffffff, 1.0);
-                    sun.position.set(120, -160, 260);
-                    this.scene.add(sun);
-                    const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.4);
-                    fillLight.position.set(-140, 120, 140);
-                    this.scene.add(fillLight);
-                    this.scene.add(this.instanceGroup);
-
-                    const syncInstances = async () => {
-                        const toggle = document.getElementById('iptu-toggle-library-3d');
-                        this.enabled = toggle ? toggle.checked : true;
-                        const active = this.enabled && m.getZoom() >= 15.0;
-
-                        if (m.getLayer('iptu-buildings-3d')) {
-                            m.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', active ? 0.08 : 0.92);
-                        }
-                        if (m.getLayer('iptu-buildings-3d-roof')) {
-                            m.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', active ? 0 : 0.96);
-                        }
-                        if (active && m.getTerrain()) {
-                            m.setTerrain(null);
-                        }
-
-                        if (!active) {
-                            this.instanceGroup.clear();
-                            this.lastSyncKey = '';
-                            m.triggerRepaint();
-                            return;
-                        }
-
-                        const feats = m.queryRenderedFeatures({ layers: ['iptu-buildings-fill'] });
-                        const c = m.getCenter();
-                        const seenIds = new Set();
-                        const candidates = [];
-
-                        for (const f of feats) {
-                            const p = f.properties || {};
-                            const bid = p.id || `${f.id || ''}`;
-                            if (bid && seenIds.has(bid)) continue;
-                            if (bid) seenIds.add(bid);
-
-                            const geom = f.geometry;
-                            if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) continue;
-                            const rings = geom.type === 'MultiPolygon' ? geom.coordinates?.[0] : geom.coordinates;
-                            const outer = rings?.[0];
-                            if (!Array.isArray(outer) || outer.length < 3) continue;
-
-                            const cx = outer.reduce((s, pt) => s + pt[0], 0) / outer.length;
-                            const cy = outer.reduce((s, pt) => s + pt[1], 0) / outer.length;
-                            const dist2 = (cx - c.lng) ** 2 + (cy - c.lat) ** 2;
-                            candidates.push({ f, p, rings, cx, cy, dist2 });
-                        }
-
-                        candidates.sort((a, b) => a.dist2 - b.dist2);
-                        const nearest = candidates.slice(0, 40);
-
-                        const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}`;
-                        if (syncKey === this.lastSyncKey) return;
-                        this.lastSyncKey = syncKey;
-
-                        const originMerc = maplibregl.MercatorCoordinate.fromLngLat([c.lng, c.lat], 0);
-                        const mScale = originMerc.meterInMercatorCoordinateUnits();
-                        this.originMerc = originMerc;
-                        this.originScale = mScale;
-
-                        const nextGroup = new THREE.Group();
-                        for (const item of nearest) {
-                            const { p, rings } = item;
-                            const built = createArchitecturalHouseGroup(
-                                THREE,
-                                rings,
-                                p.estimated_height_m || 5.5,
-                                p.typology || 'residencial',
-                                {
-                                    floors_count: p.floors_count,
-                                    roof_shape: p.roof_shape,
-                                    doubleSide: true,
-                                }
-                            );
-                            if (!built) continue;
-
-                            const houseMerc = maplibregl.MercatorCoordinate.fromLngLat([built.cx, built.cy], 0);
-                            const px = (houseMerc.x - originMerc.x) / mScale;
-                            const py = -(houseMerc.y - originMerc.y) / mScale;
-                            built.group.position.set(px, py, 0);
-                            built.group.rotation.set(Math.PI / 2, 0, 0);
-                            nextGroup.add(built.group);
-                        }
-
-                        this.scene.remove(this.instanceGroup);
-                        this.instanceGroup = nextGroup;
-                        this.scene.add(this.instanceGroup);
-                        m.triggerRepaint();
-                    };
-
-                    m.on('moveend', syncInstances);
-                    m.on('idle', syncInstances);
-                    window.__iptuSyncLibrary3d = () => {
-                        this.lastSyncKey = '';
-                        syncInstances();
-                    };
-                    syncInstances();
-                },
-                render(gl, options) {
-                    if (!this.enabled || !this.renderer || !this.originMerc || map.getZoom() < 15.0) return;
-                    const rawMatrix = options?.defaultProjectionData?.mainMatrix
-                        ?? options?.modelViewProjectionMatrix
-                        ?? options;
-                    if (!rawMatrix) return;
-
-                    if (gl.bindVertexArray) gl.bindVertexArray(null);
-                    const s = this.originScale;
-                    const worldTransform = new THREE.Matrix4()
-                        .makeTranslation(this.originMerc.x, this.originMerc.y, this.originMerc.z)
-                        .scale(new THREE.Vector3(s, -s, s));
-                    this.camera.projectionMatrix.fromArray(rawMatrix).multiply(worldTransform);
-                    this.camera.matrixWorldInverse.identity();
-                    const canvas = map.getCanvas();
-                    this.renderer.setViewport(0, 0, canvas.width, canvas.height);
-                    this.renderer.resetState();
-                    gl.disable(gl.STENCIL_TEST);
-                    gl.disable(gl.SCISSOR_TEST);
-                    gl.disable(gl.CULL_FACE);
-                    gl.enable(gl.DEPTH_TEST);
-                    gl.depthMask(true);
-                    gl.depthFunc(gl.LEQUAL);
-                    this.renderer.render(this.scene, this.camera);
-                },
-            };
-            map.addLayer(library3dLayer);
-        }
+        map.addLayer({
+            id: 'iptu-buildings-3d-windows',
+            type: 'fill-extrusion',
+            source: 'iptu-buildings',
+            'source-layer': 'iptu_buildings',
+            minzoom: 15,
+            paint: {
+                'fill-extrusion-color': '#1e3a5f',
+                'fill-extrusion-base': 1.35,
+                'fill-extrusion-height': 2.55,
+                'fill-extrusion-opacity': 0.85,
+            },
+        });
 
         const syncAllLayerToggles = () => {
             const show3d = document.getElementById('iptu-toggle-3d')?.checked ?? true;
@@ -439,9 +300,14 @@ function initIptuBuildingsMap() {
             });
             if (map.getLayer('iptu-buildings-3d')) {
                 map.setLayoutProperty('iptu-buildings-3d', 'visibility', (show3d || showLibrary3d) ? 'visible' : 'none');
+                map.setPaintProperty('iptu-buildings-3d', 'fill-extrusion-opacity', 0.92);
             }
             if (map.getLayer('iptu-buildings-3d-roof')) {
                 map.setLayoutProperty('iptu-buildings-3d-roof', 'visibility', showLibrary3d ? 'visible' : 'none');
+                map.setPaintProperty('iptu-buildings-3d-roof', 'fill-extrusion-opacity', 0.96);
+            }
+            if (map.getLayer('iptu-buildings-3d-windows')) {
+                map.setLayoutProperty('iptu-buildings-3d-windows', 'visibility', showLibrary3d ? 'visible' : 'none');
             }
             map.triggerRepaint();
         };

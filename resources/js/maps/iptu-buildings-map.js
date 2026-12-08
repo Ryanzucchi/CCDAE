@@ -362,12 +362,15 @@ function initIptuBuildingsMap() {
                             } catch {
                                 continue;
                             }
+                            template.updateMatrixWorld(true);
                             template.traverse((child) => {
                                 if (!child.isMesh || !child.geometry) return;
+                                const geom = child.geometry.clone();
+                                geom.applyMatrix4(child.matrixWorld);
                                 const mat = Array.isArray(child.material)
                                     ? child.material.map((mt) => { mt.side = THREE.DoubleSide; return mt; })
                                     : (() => { child.material.side = THREE.DoubleSide; return child.material; })();
-                                const inst = new THREE.InstancedMesh(child.geometry, mat, items.length);
+                                const inst = new THREE.InstancedMesh(geom, mat, items.length);
                                 inst.frustumCulled = false;
 
                                 items.forEach((it, idx) => {
@@ -417,8 +420,12 @@ function initIptuBuildingsMap() {
                     const canvas = map.getCanvas();
                     this.renderer.setViewport(0, 0, canvas.width, canvas.height);
                     this.renderer.resetState();
+                    gl.disable(gl.STENCIL_TEST);
                     gl.disable(gl.SCISSOR_TEST);
                     gl.disable(gl.CULL_FACE);
+                    gl.enable(gl.DEPTH_TEST);
+                    gl.depthMask(true);
+                    gl.depthFunc(gl.LEQUAL);
                     this.renderer.render(this.scene, this.camera);
                 },
             };

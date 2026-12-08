@@ -415,8 +415,7 @@ function initIptuBuildingsMap() {
                             if (!candidates.length) return;
 
                             candidates.sort((a, b) => a.dist2 - b.dist2);
-                            const maxHouses = m.getZoom() >= 16.0 ? 1500 : 800;
-                            const nearest = candidates.slice(0, maxHouses);
+                            const nearest = candidates.slice(0, 4500);
 
                             const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}:${nearest[0]?.bid || ''}`;
                             if (syncKey === this.lastSyncKey) return;
@@ -473,7 +472,7 @@ function initIptuBuildingsMap() {
                                             }
                                         );
                                         if (!compiled) continue;
-                                        if (builtHouseCache.size > 2500) builtHouseCache.clear();
+                                        if (builtHouseCache.size > 6000) builtHouseCache.clear();
                                         builtHouseCache.set(cacheKey, compiled);
                                         idbPutHouse(idb, cacheKey, compiled);
                                     }

@@ -136,10 +136,10 @@ class BuildingController extends Controller
     {
         $bbox = BoundingBox::parse((string) $request->query('bbox', ''), 0.15);
         $includeLots = $request->boolean('include_lots') ? '1' : '0';
-        $cacheKey = 'iptu:geojson:v1:'.$includeLots.':'.implode(',', array_map(fn ($v) => number_format((float) $v, 4, '.', ''), $bbox));
+        $cacheKey = 'iptu:geojson:v2:'.$includeLots.':'.implode(',', array_map(fn ($v) => number_format((float) $v, 4, '.', ''), $bbox));
 
         $fc = Cache::remember($cacheKey, now()->addMinutes(30), function () use ($bbox, $request): array {
-            $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'roof_shape', 'data_origin', 'has_3d_model'])->limit(2000);
+            $query = Building::query()->select(['id', 'internal_code', 'typology', 'estimated_height_m', 'floors_count', 'roof_shape', 'data_origin', 'has_3d_model'])->limit(6000);
 
             if (DB::getDriverName() === 'pgsql') {
                 $query->selectRaw('ST_AsGeoJSON(geometry)::json AS geometry_geojson')

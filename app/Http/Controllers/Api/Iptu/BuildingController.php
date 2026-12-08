@@ -145,6 +145,54 @@ class BuildingController extends Controller
         }
 
         $features = [];
+
+        if ($request->boolean('include_lots') && DB::getDriverName() === 'pgsql') {
+            $blockRows = DB::select(
+                'SELECT id, block_code, neighborhood, ST_AsGeoJSON(geometry)::json AS geometry_geojson FROM iptu.blocks WHERE geometry IS NOT NULL AND geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326) LIMIT 500',
+                $bbox
+            );
+            foreach ($blockRows as $blk) {
+                $geom = is_string($blk->geometry_geojson) ? json_decode($blk->geometry_geojson, true) : $blk->geometry_geojson;
+                if (! $geom) {
+                    continue;
+                }
+                $features[] = [
+                    'type' => 'Feature',
+                    'id' => 'block-'.$blk->id,
+                    'geometry' => $geom,
+                    'properties' => [
+                        'layer' => 'block',
+                        'id' => $blk->id,
+                        'internal_code' => $blk->block_code ?? ('Q-'.$blk->id),
+                        'name' => $blk->neighborhood,
+                    ],
+                ];
+            }
+
+            $propRows = DB::select(
+                'SELECT id, cadastral_code, neighborhood, parcel_area_m2, ST_AsGeoJSON(geometry)::json AS geometry_geojson FROM iptu.properties WHERE geometry IS NOT NULL AND geometry && ST_MakeEnvelope(?, ?, ?, ?, 4326) LIMIT 1000',
+                $bbox
+            );
+            foreach ($propRows as $prop) {
+                $geom = is_string($prop->geometry_geojson) ? json_decode($prop->geometry_geojson, true) : $prop->geometry_geojson;
+                if (! $geom) {
+                    continue;
+                }
+                $features[] = [
+                    'type' => 'Feature',
+                    'id' => 'property-'.$prop->id,
+                    'geometry' => $geom,
+                    'properties' => [
+                        'layer' => 'property',
+                        'id' => $prop->id,
+                        'cadastral_code' => $prop->cadastral_code,
+                        'neighborhood' => $prop->neighborhood,
+                        'parcel_area_m2' => $prop->parcel_area_m2,
+                    ],
+                ];
+            }
+        }
+
         foreach ($query->get() as $row) {
             $geom = is_string($row->geometry_geojson) ? json_decode($row->geometry_geojson, true) : $row->geometry_geojson;
             if (! $geom) {
@@ -155,6 +203,7 @@ class BuildingController extends Controller
                 'id' => $row->id,
                 'geometry' => $geom,
                 'properties' => [
+                    'layer' => 'building',
                     'id' => $row->id,
                     'internal_code' => $row->internal_code,
                     'typology' => $row->typology,

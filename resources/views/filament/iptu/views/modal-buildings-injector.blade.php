@@ -20,8 +20,12 @@
 
                         if (!map._iptuModalInit) {
                             map._iptuModalInit = true;
-                            setTimeout(() => map.invalidateSize(), 300);
-                            new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer());
+                            const refreshSizeAndLots = () => {
+                                map.invalidateSize();
+                                setTimeout(loadNeighbors, 150);
+                            };
+                            setTimeout(refreshSizeAndLots, 250);
+                            new ResizeObserver(refreshSizeAndLots).observe(map.getContainer());
 
                             const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                                 maxNativeZoom: 17,
@@ -41,27 +45,67 @@
                             }
 
                             const buildingsLayer = L.geoJSON(null, {
-                                style: (feature) => ({
-                                    color: feature?.properties?.has_3d_model ? '#10b981' : '#38bdf8',
-                                    weight: 1.5,
-                                    fillOpacity: 0.35,
-                                }),
+                                style: (feature) => {
+                                    const p = feature?.properties || {};
+                                    if (p.layer === 'block') {
+                                        return { color: '#f59e0b', weight: 2, dashArray: '5,4', fillColor: '#f59e0b', fillOpacity: 0.08 };
+                                    }
+                                    if (p.layer === 'property') {
+                                        return { color: '#ec4899', weight: 2.5, fillColor: '#ec4899', fillOpacity: 0.28 };
+                                    }
+                                    return {
+                                        color: p.has_3d_model ? '#10b981' : '#38bdf8',
+                                        weight: 2,
+                                        fillOpacity: 0.4,
+                                    };
+                                },
                                 onEachFeature: (feature, layer) => {
                                     const p = feature.properties || {};
+                                    if (p.layer === 'block') {
+                                        layer.bindTooltip(`Quadra/Terreno ${p.internal_code || ''}`, { sticky: true });
+                                        return;
+                                    }
+                                    if (p.layer === 'property') {
+                                        layer.bindTooltip(`Lote Cadastrado ${p.cadastral_code || ''} (${p.parcel_area_m2 || '-'} m²)`, { sticky: true });
+                                        return;
+                                    }
                                     const lote = p.cadastral_code ? `Lote ${p.cadastral_code} · ` : '';
                                     layer.bindTooltip(`${lote}${p.internal_code || 'Edificação'} · ${p.estimated_height_m || 6}m (${p.typology || 'residencial'})`, { sticky: true });
                                 },
                             }).addTo(map);
 
+                            const legend = L.control({ position: 'bottomleft' });
+                            legend.onAdd = () => {
+                                const div = L.DomUtil.create('div');
+                                div.style.cssText = 'background:rgba(15,23,42,0.88);color:#f8fafc;padding:6px 9px;border-radius:6px;font-size:11px;line-height:1.45;border:1px solid rgba(148,163,184,0.35);';
+                                div.innerHTML = '<div><span style=&quot;color:#f59e0b;&quot;>■</span> Quadras / Terrenos</div><div><span style=&quot;color:#ec4899;&quot;>■</span> Lotes Cadastrados</div><div><span style=&quot;color:#38bdf8;&quot;>■</span> Edificações Existentes</div>';
+                                return div;
+                            };
+                            legend.addTo(map);
+
                             let fetchTimer = null;
-                            const loadNeighbors = () => {
-                                if (map.getZoom() < 13) {
+                            function loadNeighbors() {
+                                if (map.getZoom() < 12) {
                                     buildingsLayer.clearLayers();
                                     return;
                                 }
                                 const b = map.getBounds();
-                                const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(n => n.toFixed(6)).join(',');
-                                fetch(`/api/iptu/buildings/geojson?bbox=${bbox}`, { headers: { Accept: 'application/json' } })
+                                const c = map.getCenter();
+                                let west = b.getWest();
+                                let south = b.getSouth();
+                                let east = b.getEast();
+                                let north = b.getNorth();
+                                if (!Number.isFinite(west) || Math.abs(east - west) < 0.001 || Math.abs(north - south) < 0.001) {
+                                    west = c.lng - 0.006;
+                                    east = c.lng + 0.006;
+                                    south = c.lat - 0.006;
+                                    north = c.lat + 0.006;
+                                }
+                                const bbox = [west, south, east, north].map(n => n.toFixed(6)).join(',');
+                                fetch(`/api/iptu/buildings/geojson?bbox=${bbox}&include_lots=1`, {
+                                    headers: { Accept: 'application/json' },
+                                    credentials: 'same-origin',
+                                })
                                     .then(r => r.ok ? r.json() : null)
                                     .then(fc => {
                                         if (fc && fc.features) {
@@ -70,13 +114,14 @@
                                         }
                                     })
                                     .catch(() => {});
-                            };
+                            }
 
-                            map.on('moveend', () => {
+                            map.on('moveend zoomend', () => {
                                 clearTimeout(fetchTimer);
-                                fetchTimer = setTimeout(loadNeighbors, 250);
+                                fetchTimer = setTimeout(loadNeighbors, 200);
                             });
                             setTimeout(loadNeighbors, 450);
+                            setTimeout(loadNeighbors, 1000);
                         }
                     }
                 }

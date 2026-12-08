@@ -107,9 +107,16 @@ export class IptuBuildingViewer {
         this.renderer?.dispose();
     }
 
-    renderFootprintPreview(geojson, heightM = 6, typology = 'residencial') {
+    renderFootprintPreview(geojson, heightM = 6, typology = 'residencial', options = {}) {
         this.init();
         if (!this.scene || !geojson || typeof window.THREE === 'undefined') return;
+        if (typeof geojson === 'string') {
+            try {
+                geojson = JSON.parse(geojson);
+            } catch {
+                return;
+            }
+        }
         const THREE = window.THREE;
 
         if (this.currentModel) {
@@ -128,65 +135,174 @@ export class IptuBuildingViewer {
         const scaleX = 111320 * Math.cos((cz * Math.PI) / 180);
         const scaleZ = 110540;
 
-        const buildShape = (ringList) => {
+        const pts2d = outer.map((p) => ({
+            x: (p[0] - cx) * scaleX,
+            y: -(p[1] - cz) * scaleZ,
+        }));
+
+        const buildShape = (ringList, expandMeters = 0) => {
             const shape = new THREE.Shape();
-            ringList[0].forEach((p, idx) => {
-                const x = (p[0] - cx) * scaleX;
-                const y = -(p[1] - cz) * scaleZ;
-                if (idx === 0) shape.moveTo(x, y);
-                else shape.lineTo(x, y);
+            const mapRing = (ring) => ring.map((p) => ({
+                x: (p[0] - cx) * scaleX,
+                y: -(p[1] - cz) * scaleZ,
+            }));
+
+            const basePts = mapRing(ringList[0]);
+            const expanded = expandMeters !== 0
+                ? basePts.map((pt) => {
+                    const len = Math.hypot(pt.x, pt.y) || 1;
+                    return { x: pt.x + (pt.x / len) * expandMeters, y: pt.y + (pt.y / len) * expandMeters };
+                })
+                : basePts;
+
+            expanded.forEach((pt, idx) => {
+                if (idx === 0) shape.moveTo(pt.x, pt.y);
+                else shape.lineTo(pt.x, pt.y);
             });
+
             for (let r = 1; r < ringList.length; r++) {
                 const hole = new THREE.Path();
-                ringList[r].forEach((p, idx) => {
-                    const x = (p[0] - cx) * scaleX;
-                    const y = -(p[1] - cz) * scaleZ;
-                    if (idx === 0) hole.moveTo(x, y);
-                    else hole.lineTo(x, y);
+                mapRing(ringList[r]).forEach((pt, idx) => {
+                    if (idx === 0) hole.moveTo(pt.x, pt.y);
+                    else hole.lineTo(pt.x, pt.y);
                 });
                 shape.holes.push(hole);
             }
             return shape;
         };
 
-        const shape = buildShape(rings);
-        const h = Math.max(2.8, Number(heightM) || 5.5);
+        const shape = buildShape(rings, 0);
+        const roofOverhangShape = buildShape(rings, 0.35);
+        const h = Math.max(3.0, Number(heightM) || 5.5);
+        const floors = Math.max(1, Number(options.floors_count) || Math.max(1, Math.round(h / 3.0)));
+        const roofShape = options.roof_shape || (typology === 'comercial' || typology === 'industrial' ? 'flat' : 'pitched');
         const plinthH = 0.35;
-        const wallH = Math.max(2.2, h - plinthH);
+        const wallH = Math.max(2.4, h - plinthH);
 
         const palette = typology === 'comercial'
-            ? { wall: 0xe2e8f0, roof: 0x334155, plinth: 0x475569 }
+            ? { wall: 0xe2e8f0, roof: 0x334155, plinth: 0x475569, trim: 0x1e293b }
             : typology === 'industrial'
-                ? { wall: 0xcbd5e1, roof: 0x475569, plinth: 0x334155 }
-                : { wall: 0xfef3c7, roof: 0xb45309, plinth: 0x57534e };
+                ? { wall: 0xcbd5e1, roof: 0x475569, plinth: 0x334155, trim: 0x0f172a }
+                : { wall: 0xfef3c7, roof: 0xb45309, plinth: 0x57534e, trim: 0x451a03 };
 
         const group = new THREE.Group();
 
+        // 1. Embasamento / calçada
         const plinthGeo = new THREE.ExtrudeGeometry(shape, { depth: plinthH, bevelEnabled: false });
         plinthGeo.rotateX(-Math.PI / 2);
         group.add(new THREE.Mesh(plinthGeo, new THREE.MeshStandardMaterial({ color: palette.plinth, roughness: 0.9 })));
 
+        // 2. Corpo da edificação
         const wallGeo = new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false });
         wallGeo.rotateX(-Math.PI / 2);
         const wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ color: palette.wall, roughness: 0.78, metalness: 0.05 }));
         wallMesh.position.y = plinthH;
         group.add(wallMesh);
 
-        const roofGeo = new THREE.ExtrudeGeometry(shape, {
-            depth: 0.55,
-            bevelEnabled: true,
-            bevelThickness: Math.min(1.4, Math.max(0.6, wallH * 0.22)),
-            bevelSize: 0.45,
-            bevelSegments: 2,
+        // 3. Portas e Janelas ao longo das fachadas reais do polígono
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.15, metalness: 0.65 });
+        const frameMat = new THREE.MeshStandardMaterial({ color: palette.trim, roughness: 0.6 });
+        const doorMat = new THREE.MeshStandardMaterial({ color: typology === 'comercial' ? 0x0f172a : 0x78350f, roughness: 0.55 });
+
+        let longestSeg = { idx: -1, len: 0 };
+        const segments = [];
+        for (let i = 0; i < pts2d.length - 1; i++) {
+            const a = pts2d[i];
+            const b = pts2d[i + 1];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = Math.hypot(dx, dy);
+            if (len < 1.8) continue;
+            segments.push({ a, b, dx, dy, len });
+            if (len > longestSeg.len) longestSeg = { idx: segments.length - 1, len };
+        }
+
+        const floorH = wallH / floors;
+        segments.forEach((seg, sIdx) => {
+            // Na shape rotacionada (-PI/2 em X), (x, y) vira (x, 0, -y) no espaço 3D.
+            const ax = seg.a.x;
+            const az = -seg.a.y;
+            const bx = seg.b.x;
+            const bz = -seg.b.y;
+            const vx = bx - ax;
+            const vz = bz - az;
+            const angleY = Math.atan2(-vz, vx);
+            // Normal externa aproximada apontando para fora do centróide (0, 0)
+            const mx = (ax + bx) / 2;
+            const mz = (az + bz) / 2;
+            let nx = -vz / seg.len;
+            let nz = vx / seg.len;
+            if (nx * mx + nz * mz < 0) {
+                nx = -nx;
+                nz = -nz;
+            }
+
+            const slots = Math.max(1, Math.min(6, Math.floor((seg.len - 0.8) / 2.6)));
+            for (let fl = 0; fl < floors; fl++) {
+                const baseY = plinthH + fl * floorH;
+                for (let sl = 0; sl < slots; sl++) {
+                    const t = (sl + 1) / (slots + 1);
+                    const px = ax + vx * t + nx * 0.06;
+                    const pz = az + vz * t + nz * 0.06;
+
+                    const isDoor = fl === 0 && sIdx === longestSeg.idx && sl === Math.floor(slots / 2);
+                    if (isDoor) {
+                        const doorH = Math.min(2.15, floorH * 0.82);
+                        const doorW = typology === 'comercial' ? 1.5 : 0.95;
+                        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.16, doorH + 0.08, 0.1), frameMat);
+                        doorFrame.position.set(px, baseY + doorH / 2, pz);
+                        doorFrame.rotation.y = angleY;
+                        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.13), doorMat);
+                        doorLeaf.position.set(px, baseY + doorH / 2, pz);
+                        doorLeaf.rotation.y = angleY;
+                        group.add(doorFrame, doorLeaf);
+                    } else {
+                        const winH = Math.min(1.15, floorH * 0.48);
+                        const winW = Math.min(1.3, seg.len / (slots + 1.5));
+                        const winY = baseY + floorH * 0.56;
+                        const winFrame = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, winH + 0.14, 0.09), frameMat);
+                        winFrame.position.set(px, winY, pz);
+                        winFrame.rotation.y = angleY;
+                        const winGlass = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.12), glassMat);
+                        winGlass.position.set(px, winY, pz);
+                        winGlass.rotation.y = angleY;
+                        group.add(winFrame, winGlass);
+                    }
+                }
+            }
         });
-        roofGeo.rotateX(-Math.PI / 2);
-        const roofMesh = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: palette.roof, roughness: 0.65, metalness: 0.1 }));
-        roofMesh.position.y = plinthH + wallH;
-        group.add(roofMesh);
+
+        // 4. Telhado variando conforme roof_shape (inclinado com beiral vs laje com platibanda)
+        if (roofShape === 'flat') {
+            const parapetGeo = new THREE.ExtrudeGeometry(roofOverhangShape, { depth: 0.45, bevelEnabled: false });
+            parapetGeo.rotateX(-Math.PI / 2);
+            const parapet = new THREE.Mesh(parapetGeo, new THREE.MeshStandardMaterial({ color: palette.roof, roughness: 0.7 }));
+            parapet.position.y = plinthH + wallH;
+            group.add(parapet);
+
+            const boxDetail = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 0.85, 1.4),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 })
+            );
+            boxDetail.position.set(0, plinthH + wallH + 0.85, 0);
+            group.add(boxDetail);
+        } else {
+            const roofGeo = new THREE.ExtrudeGeometry(roofOverhangShape, {
+                depth: 0.35,
+                bevelEnabled: true,
+                bevelThickness: Math.min(1.6, Math.max(0.75, wallH * 0.25)),
+                bevelSize: 0.7,
+                bevelSegments: 2,
+            });
+            roofGeo.rotateX(-Math.PI / 2);
+            const roofMesh = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: palette.roof, roughness: 0.65, metalness: 0.08 }));
+            roofMesh.position.y = plinthH + wallH;
+            group.add(roofMesh);
+        }
 
         const edges = new THREE.LineSegments(
             new THREE.EdgesGeometry(wallGeo),
-            new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.35 })
+            new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.3 })
         );
         edges.position.y = plinthH;
         group.add(edges);

@@ -244,10 +244,27 @@ function initIptuBuildingsMap() {
                     ['get', 'typology'],
                     'comercial', '#334155',
                     'industrial', '#475569',
-                    '#c2410c',
+                    [
+                        'match',
+                        ['%', ['coalesce', ['to-number', ['get', 'id']], 0], 4],
+                        0, '#c2410c',
+                        1, '#9a3412',
+                        2, '#b45309',
+                        '#7c2d12',
+                    ],
                 ],
                 'fill-extrusion-base': ['max', 2.8, ['to-number', ['get', 'estimated_height_m'], 5.2]],
-                'fill-extrusion-height': ['+', ['max', 2.8, ['to-number', ['get', 'estimated_height_m'], 5.2]], 1.1],
+                'fill-extrusion-height': [
+                    '+',
+                    ['max', 2.8, ['to-number', ['get', 'estimated_height_m'], 5.2]],
+                    [
+                        'match',
+                        ['get', 'typology'],
+                        'comercial', 0.45,
+                        'industrial', 0.65,
+                        1.15,
+                    ],
+                ],
                 'fill-extrusion-opacity': 0.96,
             },
         });
@@ -505,7 +522,10 @@ function initIptuBuildingsMap() {
                         const lod = activeLodForZoom(map.getZoom());
                         viewer.loadGlb(`/api/iptu/models/${b.model3d.id}/lod/${lod}`);
                     } else if (parsedGeom) {
-                        viewer.renderFootprintPreview(parsedGeom, b.estimated_height_m, b.typology);
+                        viewer.renderFootprintPreview(parsedGeom, b.estimated_height_m, b.typology, {
+                            floors_count: b.floors_count,
+                            roof_shape: b.roof_shape,
+                        });
                     } else if (b.library_model_id) {
                         viewer.loadLibraryModel(b.library_model_id);
                     }

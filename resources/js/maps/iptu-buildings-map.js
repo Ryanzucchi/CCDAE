@@ -415,7 +415,7 @@ function initIptuBuildingsMap() {
                             if (!candidates.length) return;
 
                             candidates.sort((a, b) => a.dist2 - b.dist2);
-                            const maxHouses = m.getZoom() >= 16.5 ? 450 : 280;
+                            const maxHouses = m.getZoom() >= 16.0 ? 1500 : 800;
                             const nearest = candidates.slice(0, maxHouses);
 
                             const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}:${nearest[0]?.bid || ''}`;
@@ -430,8 +430,20 @@ function initIptuBuildingsMap() {
                             const mScale = originMerc.meterInMercatorCoordinateUnits();
                             const positioned = [];
                             let cursor = 0;
+                            let nextFlushAt = 120;
 
-                            // Time-slicing por orçamento de tempo (<= 8ms por frame) + cache persistente em IndexedDB
+                            const flushBatch = () => {
+                                const batchGroup = buildBatchedFromCompiledBuffers(THREE, positioned);
+                                this.originMerc = originMerc;
+                                this.originScale = mScale;
+                                this.scene.remove(this.instanceGroup);
+                                disposeGroup(this.instanceGroup);
+                                this.instanceGroup = batchGroup;
+                                this.scene.add(this.instanceGroup);
+                                m.triggerRepaint();
+                            };
+
+                            // Time-slicing por orçamento de tempo (<= 8ms por frame) + flush progressivo para cobrir 100% do viewport
                             const processChunk = async () => {
                                 if (jobId !== activeJobId) return;
                                 const frameStart = performance.now();
@@ -461,7 +473,7 @@ function initIptuBuildingsMap() {
                                             }
                                         );
                                         if (!compiled) continue;
-                                        if (builtHouseCache.size > 1500) builtHouseCache.clear();
+                                        if (builtHouseCache.size > 2500) builtHouseCache.clear();
                                         builtHouseCache.set(cacheKey, compiled);
                                         idbPutHouse(idb, cacheKey, compiled);
                                     }
@@ -475,18 +487,15 @@ function initIptuBuildingsMap() {
                                 }
 
                                 if (cursor < nearest.length) {
+                                    if (positioned.length >= nextFlushAt) {
+                                        flushBatch();
+                                        nextFlushAt += 240;
+                                    }
                                     requestAnimationFrame(processChunk);
                                     return;
                                 }
 
-                                const batchGroup = buildBatchedFromCompiledBuffers(THREE, positioned);
-                                this.originMerc = originMerc;
-                                this.originScale = mScale;
-                                this.scene.remove(this.instanceGroup);
-                                disposeGroup(this.instanceGroup);
-                                this.instanceGroup = batchGroup;
-                                this.scene.add(this.instanceGroup);
-                                m.triggerRepaint();
+                                flushBatch();
                             };
 
                             requestAnimationFrame(processChunk);

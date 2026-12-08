@@ -69,15 +69,26 @@
 
     <x-filament::section>
         <div>
-        <div class="mb-4 flex max-w-sm gap-4">
-            <x-filament::input.wrapper class="w-full">
-                <x-filament::input.select wire:model.live="distrito_id">
-                    <option value="">Ver todos os distritos (visão macro)</option>
-                    @foreach($this->distritos as $id => $nome)
-                        <option value="{{ $id }}">{{ $nome }}</option>
-                    @endforeach
-                </x-filament::input.select>
-            </x-filament::input.wrapper>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                <x-filament::input.wrapper style="min-width: 220px;">
+                    <x-filament::input.select wire:model.live="distrito_id">
+                        <option value="">Ver todos os distritos (visão macro)</option>
+                        @foreach($this->distritos as $id => $nome)
+                            <option value="{{ $id }}">{{ $nome }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+
+                <div id="traffic-source-bar" style="display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                    <span style="font-size:12px; font-weight:700;">Fonte:</span>
+                    <button type="button" data-traffic-source="real" class="fi-btn fi-btn-size-sm fi-color-primary" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; background:#0369a1; color:#fff;">Dados Reais (TomTom)</button>
+                    <button type="button" data-traffic-source="simulado" class="fi-btn fi-btn-size-sm" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid rgba(148,163,184,0.4);">Fallback Simulado</button>
+                    <button type="button" data-traffic-source="chronos" class="fi-btn fi-btn-size-sm" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid rgba(148,163,184,0.4);">Chronos (Previsão)</button>
+                    <button type="button" data-traffic-source="comparativo" class="fi-btn fi-btn-size-sm" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; border:1px solid rgba(148,163,184,0.4);">Comparar Fontes</button>
+                </div>
+            </div>
+            <div id="traffic-source-summary" style="font-size:12px; font-weight:600; color:#64748b;">Carregando comparativo Real vs Simulado vs Chronos...</div>
         </div>
 
         <div wire:ignore class="ccdae-map-surface" style="height: 750px;">

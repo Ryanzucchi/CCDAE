@@ -125,4 +125,66 @@ class MapaClima extends Page
             })->all();
         });
     }
+
+    public function getClimaSourcesProperty(): array
+    {
+        return Cache::remember('mapa-clima:sources-comparison', now()->addMinute(), function (): array {
+            $distritos = Distrito::query()->get(['id', 'nome'])->keyBy('id');
+
+            $latestSimTemp = DB::table('temperatura_registrada')->where('origem_dado', 'simulado')->max('timestamp');
+            $simByDistrito = [];
+            if ($latestSimTemp) {
+                $simStamp = Carbon::parse($latestSimTemp)->subMinutes(15);
+                $simTemps = DB::table('temperatura_registrada')->where('origem_dado', 'simulado')->where('timestamp', '>=', $simStamp)->get()->keyBy('distrito_id');
+                $simVento = DB::table('vento_registrado')->where('origem_dado', 'simulado')->where('timestamp', '>=', $simStamp)->get()->keyBy('distrito_id');
+                $simChuva = DB::table('chuva_registrada')->where('origem_dado', 'simulado')->where('timestamp', '>=', $simStamp)->get()->keyBy('distrito_id');
+                $simPart = DB::table('particulas_ar')->where('origem_dado', 'simulado')->where('timestamp', '>=', $simStamp)->get()->keyBy('distrito_id');
+
+                foreach ($distritos as $d) {
+                    $t = $simTemps->get($d->id);
+                    $v = $simVento->get($d->id);
+                    $c = $simChuva->get($d->id);
+                    $p = $simPart->get($d->id);
+                    $simByDistrito[$d->id] = [
+                        'id' => $d->id,
+                        'temperatura' => $t?->temperatura !== null ? (float) $t->temperatura : null,
+                        'sensacao_termica' => $t?->sensacao_termica !== null ? (float) $t->sensacao_termica : null,
+                        'vento_velocidade' => $v?->velocidade !== null ? (float) $v->velocidade : null,
+                        'vento_direcao' => $v?->direcao !== null ? (float) $v->direcao : null,
+                        'chuva' => $c?->precipitacao_mm !== null ? (float) $c->precipitacao_mm : null,
+                        'particulas' => $p?->pm25 !== null ? (float) $p->pm25 : null,
+                        'origem_dado' => 'simulado',
+                        'fonte_dado' => $t?->fonte_dado ?? 'fallback_ccdae',
+                        'timestamp' => $t?->timestamp ? Carbon::parse($t->timestamp)->format('d/m/Y H:i') : Carbon::parse($latestSimTemp)->format('d/m/Y H:i'),
+                    ];
+                }
+            }
+
+            $chronosLatest = [];
+            foreach (['temperatura', 'vento', 'chuva', 'pm25'] as $serie) {
+                $row = DB::table('chronos_forecasts')
+                    ->where('serie', $serie)
+                    ->where('is_backtest', false)
+                    ->whereNull('scope_id')
+                    ->orderBy('step_index')
+                    ->orderByDesc('generated_at')
+                    ->first();
+                $acc = app(\App\Services\Chronos\ChronosForecastService::class)->accuracySummary($serie, null);
+                $chronosLatest[$serie] = [
+                    'predicted' => $row?->predicted_value !== null ? round((float) $row->predicted_value, 2) : null,
+                    'q10' => $row?->quantile_10 !== null ? round((float) $row->quantile_10, 2) : null,
+                    'q90' => $row?->quantile_90 !== null ? round((float) $row->quantile_90, 2) : null,
+                    'target_at' => $row?->target_timestamp ? Carbon::parse($row->target_timestamp)->format('d/m H:i') : null,
+                    'accuracy_pct' => $acc['accuracy_pct'] ?? null,
+                    'mae' => $acc['mae'] ?? null,
+                ];
+            }
+
+            return [
+                'simulado_by_distrito' => $simByDistrito,
+                'simulado_at' => $latestSimTemp ? Carbon::parse($latestSimTemp)->format('d/m/Y H:i') : null,
+                'chronos' => $chronosLatest,
+            ];
+        });
+    }
 }

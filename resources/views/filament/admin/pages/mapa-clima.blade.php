@@ -132,6 +132,16 @@
 
     <x-filament::section>
         <div wire:ignore x-data="climateMapPage" x-init="init()" class="space-y-4">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:10px; border:1px solid rgba(148,163,184,0.28); background:rgba(255,255,255,0.92);" class="dark:bg-slate-900">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+                    <span style="font-size:12px; font-weight:700; margin-right:4px;">Fonte dos Dados:</span>
+                    <button type="button" @click="setDataSource('real')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'real' ? 'active' : ''">Dados Reais (Open-Meteo)</button>
+                    <button type="button" @click="setDataSource('simulado')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'simulado' ? 'active' : ''">Fallback Simulado</button>
+                    <button type="button" @click="setDataSource('chronos')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'chronos' ? 'active' : ''">Chronos (Previsão)</button>
+                    <button type="button" @click="setDataSource('comparativo')" class="climate-btn" style="width:auto; min-height:30px; border-radius:8px;" :class="dataSource === 'comparativo' ? 'active' : ''">Comparar Fontes</button>
+                </div>
+                <div style="font-size:12px; font-weight:600; color:#475569;" x-text="sourceComparisonText"></div>
+            </div>
             <div class="ccdae-map-surface" style="height: 750px;">
             
             <!-- Controle de Filtros e Camadas Climáticas (Flutuante Superior Esquerdo) -->
@@ -245,8 +255,10 @@
                 document.addEventListener('alpine:init', () => {
                     Alpine.data('climateMapPage', () => ({
                         metric: 'temperatura',
+                        dataSource: 'real',
                         mapData: @json($this->climaMapData),
                         climaTimeline: @json($this->climaTimeline),
+                        climaSources: @json($this->climaSources),
                         frameIndex: Math.max(@json(count($this->climaTimeline)) - 1, 0),
                         isPlaying: false,
                         playTimer: null,
@@ -258,10 +270,50 @@
 
                         get climaData() {
                             const readings = new Map((this.currentFrame?.data || []).map(item => [item.id, item]));
-                            return this.mapData.map(district => ({
-                                ...district,
-                                ...(readings.get(district.id) || {}),
-                            }));
+                            const simMap = this.climaSources?.simulado_by_distrito || {};
+                            const ch = this.climaSources?.chronos || {};
+
+                            return this.mapData.map(district => {
+                                const realRow = readings.get(district.id) || {};
+                                if (this.dataSource === 'simulado') {
+                                    return { ...district, ...realRow, ...(simMap[district.id] || {}), origem_dado: 'simulado' };
+                                }
+                                if (this.dataSource === 'chronos') {
+                                    return {
+                                        ...district,
+                                        ...realRow,
+                                        temperatura: ch.temperatura?.predicted ?? realRow.temperatura,
+                                        vento_velocidade: ch.vento?.predicted ?? realRow.vento_velocidade,
+                                        chuva: ch.chuva?.predicted ?? realRow.chuva,
+                                        particulas: ch.pm25?.predicted ?? realRow.particulas,
+                                        origem_dado: 'chronos',
+                                        fonte_dado: `chronos-2-small (${ch.temperatura?.target_at || 'próximo passo'})`,
+                                    };
+                                }
+                                return { ...district, ...realRow };
+                            });
+                        },
+
+                        get sourceComparisonText() {
+                            const realRows = (this.currentFrame?.data || []).filter(d => d.temperatura !== null && d.temperatura !== undefined);
+                            const simRows = Object.values(this.climaSources?.simulado_by_distrito || {}).filter(d => d.temperatura !== null && d.temperatura !== undefined);
+                            const avg = (arr, k) => arr.length ? (arr.reduce((s, r) => s + Number(r[k] || 0), 0) / arr.length) : null;
+                            const keyMap = { temperatura: 'temperatura', vento: 'vento_velocidade', chuva: 'chuva', particulas: 'particulas' };
+                            const field = keyMap[this.metric] || 'temperatura';
+                            const realVal = avg(realRows, field);
+                            const simVal = avg(simRows, field);
+                            const chKey = this.metric === 'particulas' ? 'pm25' : this.metric;
+                            const chVal = this.climaSources?.chronos?.[chKey]?.predicted ?? null;
+                            const acc = this.climaSources?.chronos?.[chKey]?.accuracy_pct ?? null;
+                            const fmt = (v) => v !== null ? Number(v).toFixed(2) : '—';
+                            const deltaCh = (realVal !== null && chVal !== null) ? ` (Δ ${(chVal - realVal) >= 0 ? '+' : ''}${(chVal - realVal).toFixed(2)})` : '';
+                            const accTxt = acc !== null ? ` · Acurácia ${acc}%` : '';
+                            return `Real: ${fmt(realVal)} | Fallback Simulado: ${fmt(simVal)} | Chronos: ${fmt(chVal)}${deltaCh}${accTxt}`;
+                        },
+
+                        setDataSource(src) {
+                            this.dataSource = src;
+                            this.publishMapState(false);
                         },
 
                         get timelineTrackStyle() {

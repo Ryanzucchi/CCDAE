@@ -158,9 +158,12 @@ class TrafficMapController {
         this.pendingHistory = [];
         this.timeline = [];
         this.frameIndex = 0;
+        this.dataSource = 'real';
         this.playTimer = null;
         this.historyAnimationFrame = null;
         this.timelineRequest = 0;
+        this.onSourceClick = this.onSourceClick.bind(this);
+        document.addEventListener('click', this.onSourceClick);
         this.rangeElement = document.getElementById('traffic-timeline-range');
         this.playElement = document.getElementById('traffic-timeline-play');
         this.selectedElement = document.getElementById('traffic-timeline-selected');
@@ -314,11 +317,14 @@ class TrafficMapController {
         if (this.playElement) this.playElement.disabled = true;
 
         try {
-            const query = districtId ? `?distrito_id=${encodeURIComponent(districtId)}` : '';
-            const response = await fetch(`/api/transito/timeline${query}`, { headers: { Accept: 'application/json' } });
+            const params = new URLSearchParams();
+            if (districtId) params.set('distrito_id', String(districtId));
+            params.set('source', this.dataSource || 'real');
+            const response = await fetch(`/api/transito/timeline?${params.toString()}`, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const payload = await response.json();
             if (requestId !== this.timelineRequest) return;
+            this.renderSourceSummary(payload.summary);
             this.timeline = Array.isArray(payload.timeline) ? payload.timeline : [];
             this.frameIndex = Math.max(this.timeline.length - 1, 0);
             this.renderTimelineTicks();
@@ -333,6 +339,35 @@ class TrafficMapController {
             this.setTimelineStatus('Sem histórico');
             if (this.loaded) this.applyHistory([]);
         }
+    }
+
+    onSourceClick(event) {
+        const btn = event.target?.closest?.('[data-traffic-source]');
+        if (!btn) return;
+        const source = btn.dataset.trafficSource || 'real';
+        this.dataSource = source;
+        document.querySelectorAll('[data-traffic-source]').forEach((el) => {
+            const active = el.dataset.trafficSource === source;
+            el.style.background = active ? '#0369a1' : '';
+            el.style.color = active ? '#ffffff' : '';
+        });
+        this.stopPlayback();
+        this.loadTimeline(this.districtId);
+    }
+
+    renderSourceSummary(summary) {
+        const el = document.getElementById('traffic-source-summary');
+        if (!el || !summary) return;
+        const fmt = (obj) => (obj && obj.speed !== null && obj.speed !== undefined)
+            ? `${obj.speed} km/h · ${obj.congestion ?? '-'}% cong.`
+            : 'sem dados';
+        const r = summary.real || {};
+        const s = summary.simulado || {};
+        const c = summary.chronos || {};
+        const delta = (r.speed !== null && c.speed !== null)
+            ? ` (Δ ${(c.speed - r.speed) >= 0 ? '+' : ''}${(c.speed - r.speed).toFixed(1)} km/h)`
+            : '';
+        el.textContent = `Real (TomTom): ${fmt(r)} | Fallback Simulado: ${fmt(s)} | Chronos: ${fmt(c)}${delta}`;
     }
 
     onRangeInput(event) {

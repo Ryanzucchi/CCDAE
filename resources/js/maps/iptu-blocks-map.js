@@ -291,3 +291,8 @@ if (document.readyState === 'loading') {
     bootAllQuadrasMaps();
 }
 document.addEventListener('livewire:navigated', bootAllQuadrasMaps);
+new MutationObserver(() => {
+    if (document.querySelector('[data-quadras-map="true"]:not([data-initialized="true"])')) {
+        bootAllQuadrasMaps();
+    }
+}).observe(document.body, { childList: true, subtree: true });

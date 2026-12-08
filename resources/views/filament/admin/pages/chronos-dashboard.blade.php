@@ -8,8 +8,8 @@
 
 <x-filament-panels::page>
     <style>
-        .chronos-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-        @media (min-width: 1024px) { .chronos-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .chronos-grid { display: grid; gap: 0.85rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (min-width: 768px) { .chronos-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         .chronos-card { background: #ffffff; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.75rem; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06); }
         .dark .chronos-card { background: rgba(15, 23, 42, 0.75); border-color: rgba(148, 163, 184, 0.2); box-shadow: none; }
         .chronos-kpi-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 0.35rem; }

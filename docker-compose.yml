@@ -154,6 +154,19 @@ services:
       - default
     restart: always
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis-ccdae
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - default
+    restart: unless-stopped
+
 networks:
   default:
     name: rede_local

@@ -34,6 +34,7 @@ class TechStackResolver
 
         if (str_contains($clean, 'mapa') || $clean === 'admin' || str_starts_with($clean, 'energia') || str_starts_with($clean, 'internet') || str_starts_with($clean, 'transito')) {
             $items[] = ['engine' => 'rust', 'label' => 'Martin (Rust): Vector Tiles MVT'];
+            $items[] = ['engine' => 'go', 'label' => 'Redis Cache: Camadas GeoJSON'];
             $items[] = ['engine' => 'js', 'label' => str_contains($clean, 'edificacoes') || str_contains($clean, 'infraestrutura') ? 'MapLibre GL + Three.js' : 'MapLibre GL'];
         }
 

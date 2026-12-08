@@ -3,20 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Maps\MapCacheService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class TrafficTimelineController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, MapCacheService $cache): JsonResponse
     {
         $districtId = $request->integer('distrito_id') ?: null;
         $cacheKey = 'mapa-transito:timeline:'.($districtId ?: 'todos');
 
-        $timeline = Cache::remember($cacheKey, now()->addMinute(), function () use ($districtId): array {
+        $timeline = $cache->remember($cacheKey, 60, function () use ($districtId): array {
             $rows = DB::table('registro_transitos as registros')
                 ->join('via_transitos as vias', 'vias.id', '=', 'registros.via_transito_id')
                 ->where('registros.timestamp', '>=', now()->subHours(24))

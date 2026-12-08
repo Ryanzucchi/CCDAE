@@ -375,7 +375,7 @@ function initIptuBuildingsMap() {
                             if (!candidates.length) return;
 
                             candidates.sort((a, b) => a.dist2 - b.dist2);
-                            const nearest = candidates.slice(0, 150);
+                            const nearest = candidates.slice(0, 1200);
 
                             const syncKey = `${m.getZoom().toFixed(1)}:${c.lng.toFixed(4)}:${c.lat.toFixed(4)}:${nearest.length}:${nearest[0]?.bid || ''}`;
                             if (syncKey === this.lastSyncKey) return;
@@ -387,10 +387,10 @@ function initIptuBuildingsMap() {
                             const positioned = [];
                             let cursor = 0;
 
-                            // Time-slicing: constrói 20 casas por frame para nunca travar a UI
+                            // Time-slicing: constrói 35 casas por frame para carregar toda a visão sem travar a UI
                             const processChunk = () => {
                                 if (jobId !== activeJobId) return;
-                                const end = Math.min(cursor + 20, nearest.length);
+                                const end = Math.min(cursor + 35, nearest.length);
 
                                 for (; cursor < end; cursor++) {
                                     const { bid, p, rings } = nearest[cursor];
@@ -413,7 +413,7 @@ function initIptuBuildingsMap() {
                                             }
                                         );
                                         if (!built) continue;
-                                        if (builtHouseCache.size > 400) builtHouseCache.clear();
+                                        if (builtHouseCache.size > 1500) builtHouseCache.clear();
                                         builtHouseCache.set(bid, built);
                                     }
                                     const latCenter = built.cy ?? built.cz;

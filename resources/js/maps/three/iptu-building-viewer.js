@@ -174,18 +174,85 @@ export function createArchitecturalHouseGroup(THREE, rings, heightM = 6, typolog
         group.add(roofMesh);
     }
 
-    const edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(wallGeo),
-        new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.3 })
-    );
-    edges.position.y = plinthH;
-    group.add(edges);
+    if (!options.skipEdges) {
+        const edges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(wallGeo),
+            new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.3 })
+        );
+        edges.position.y = plinthH;
+        group.add(edges);
+    }
 
     if (ds) {
         group.traverse((obj) => { obj.frustumCulled = false; });
     }
 
     return { group, cx, cy: cz, cz };
+}
+
+/**
+ * Faz o merge de múltiplas casas Three.js em poucos draw calls agrupados por cor/material
+ * (reduz milhares de draw calls para ~6–10 chamadas WebGL, mantendo 60 FPS).
+ */
+export function buildBatchedCityGroup(THREE, positionedGroups) {
+    const buckets = new Map();
+    const matCache = new Map();
+    const tempMatrix = new THREE.Matrix4();
+
+    for (const { group, px, py } of positionedGroups) {
+        group.position.set(px, py, 0);
+        group.rotation.set(Math.PI / 2, 0, 0);
+        group.updateMatrixWorld(true);
+
+        group.traverse((child) => {
+            if (!child.isMesh || !child.geometry || !child.material) return;
+            const mat = child.material;
+            const colorHex = mat.color ? mat.color.getHexString() : 'cccccc';
+            const key = `${colorHex}:${mat.roughness ?? 0.7}:${mat.metalness ?? 0.1}`;
+            if (!buckets.has(key)) {
+                buckets.set(key, []);
+                matCache.set(key, mat);
+            }
+            const nonIdx = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+            nonIdx.applyMatrix4(child.matrixWorld);
+            buckets.get(key).push(nonIdx);
+        });
+    }
+
+    const batchGroup = new THREE.Group();
+    for (const [key, geoms] of buckets.entries()) {
+        if (!geoms.length) continue;
+        let totalVerts = 0;
+        for (const g of geoms) {
+            const pos = g.getAttribute('position');
+            if (pos) totalVerts += pos.count;
+        }
+        if (totalVerts === 0) continue;
+
+        const positions = new Float32Array(totalVerts * 3);
+        const normals = new Float32Array(totalVerts * 3);
+        let offset = 0;
+
+        for (const g of geoms) {
+            const pos = g.getAttribute('position');
+            if (!pos) continue;
+            if (!g.getAttribute('normal')) g.computeVertexNormals();
+            const norm = g.getAttribute('normal');
+            positions.set(pos.array, offset * 3);
+            if (norm) normals.set(norm.array, offset * 3);
+            offset += pos.count;
+            g.dispose();
+        }
+
+        const merged = new THREE.BufferGeometry();
+        merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        const mesh = new THREE.Mesh(merged, matCache.get(key));
+        mesh.frustumCulled = false;
+        batchGroup.add(mesh);
+    }
+
+    return batchGroup;
 }
 
 export class IptuBuildingViewer {

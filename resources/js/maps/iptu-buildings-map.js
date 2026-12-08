@@ -1,5 +1,5 @@
 import { maplibregl, martinTilejsonUrl, rasterFallbackStyle } from './maplibre/base-map';
-import { IptuBuildingViewer, createArchitecturalHouseGroup } from './three/iptu-building-viewer';
+import { IptuBuildingViewer, createArchitecturalHouseGroup, buildBatchedCityGroup } from './three/iptu-building-viewer';
 
 function initIptuBuildingsMap() {
     const container = document.getElementById('iptu-buildings-map');

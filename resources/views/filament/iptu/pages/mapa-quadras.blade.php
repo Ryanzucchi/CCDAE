@@ -107,13 +107,6 @@
         }
     </style>
 
-    <x-tech-debug-badge :items="[
-        ['engine' => 'js', 'label' => 'Mapa: MapLibre GL'],
-        ['engine' => 'rust', 'label' => 'Tiles MVT: Martin (Rust) · tiles.iptu_blocks'],
-        ['engine' => 'db', 'label' => 'Geometria: PostGIS ST_Polygonize'],
-        ['engine' => 'php', 'label' => 'Backend: PHP '.PHP_VERSION.' / Laravel '.app()->version()],
-    ]" />
-
     <div class="quadras-stats-grid">
         <div class="quadras-stat-card">
             <div class="quadras-stat-label">Quadras Registradas</div>

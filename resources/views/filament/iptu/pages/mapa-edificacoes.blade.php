@@ -57,14 +57,6 @@
         .dark #iptu-three-viewer { background: #090f1d; }
     </style>
 
-    <x-tech-debug-badge :items="[
-        ['engine' => 'js', 'label' => 'Mapa: MapLibre GL + Three.js'],
-        ['engine' => 'rust', 'label' => 'Tiles MVT: Martin (Rust)'],
-        ['engine' => 'rust', 'label' => 'GLB 3D: Rust (ccdae-core)'],
-        ['engine' => 'python', 'label' => 'COG Raster: TiTiler (Python)'],
-        ['engine' => 'php', 'label' => 'Backend: PHP '.PHP_VERSION.' / Laravel '.app()->version()],
-    ]" />
-
     <x-filament::section>
         <div class="iptu-filters-grid">
             <div>

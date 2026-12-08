@@ -6,12 +6,6 @@
     @endphp
 
     <x-filament::section>
-        <x-tech-debug-badge :items="[
-            ['engine' => 'js', 'label' => 'Mapa: MapLibre GL'],
-            ['engine' => 'rust', 'label' => 'Tiles MVT: Martin (Rust)'],
-            ['engine' => 'db', 'label' => 'Dados: PostgreSQL/PostGIS'],
-        ]" />
-
         <div style="margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
             <div>
                 <h2 style="font-size: 16px; font-weight: 700; margin: 0;">Mapa de Quadras Urbanas (IPTU)</h2>

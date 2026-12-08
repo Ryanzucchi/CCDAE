@@ -1,13 +1,6 @@
 <x-filament-panels::page>
     @vite('resources/js/maps/traffic-map.js')
 
-    <x-tech-debug-badge :items="[
-        ['engine' => 'js', 'label' => 'Mapa: MapLibre GL'],
-        ['engine' => 'rust', 'label' => 'Tiles MVT: Martin (Rust) · tiles.vias'],
-        ['engine' => 'db', 'label' => 'Trânsito: PostGIS mobility.via_transitos'],
-        ['engine' => 'php', 'label' => 'API: PHP '.PHP_VERSION.' / Laravel '.app()->version()],
-    ]" />
-
     <style>
         .ccdae-traffic-legend {
             padding: 12px;

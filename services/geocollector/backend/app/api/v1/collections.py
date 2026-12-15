@@ -146,9 +146,32 @@ def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db))
     events = db.scalars(
         select(CollectionEvent).where(CollectionEvent.collection_id == collection_id).order_by(CollectionEvent.created_at.desc()).limit(25)
     ).all()
+    latest_cap = db.scalar(
+        select(Capture).where(Capture.collection_id == collection_id).order_by(Capture.captured_at.desc()).limit(1)
+    )
+    latest_capture_payload = None
+    if latest_cap is not None:
+        storage = MinIOStorage(get_settings())
+        try:
+            url = storage.presigned_get_url(latest_cap.bucket, latest_cap.storage_key)
+        except Exception:
+            url = None
+        latest_capture_payload = {
+            "id": str(latest_cap.id),
+            "angle_name": latest_cap.angle_name,
+            "heading": latest_cap.heading,
+            "pitch": latest_cap.pitch,
+            "altitude": latest_cap.altitude,
+            "latitude": latest_cap.latitude,
+            "longitude": latest_cap.longitude,
+            "size_bytes": latest_cap.size_bytes,
+            "presigned_url": url,
+            "captured_at": latest_cap.captured_at.isoformat(),
+        }
 
     return {
         "collection": _serialize_collection(col),
+        "latest_capture": latest_capture_payload,
         "points": [
             {
                 "id": str(p.id),

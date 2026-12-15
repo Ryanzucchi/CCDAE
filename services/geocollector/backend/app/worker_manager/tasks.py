@@ -154,49 +154,57 @@ def capture_point_task(self, collection_id: str, capture_point_id: str) -> dict:
     captured_count = 0
     failed_count = 0
 
-    try:
-        outputs = runner.capture_poses(provider_cfg, poses)
-        for out in outputs:
-            validation = validate_captured_image(
-                out.image_bytes,
-                expected_width=runner.width,
-                expected_height=runner.height,
-            )
-            if not validation.valid:
-                failed_count += 1
-                continue
+    def handle_capture(out) -> None:
+        nonlocal captured_count, failed_count
+        validation = validate_captured_image(
+            out.image_bytes,
+            expected_width=runner.width,
+            expected_height=runner.height,
+        )
+        if not validation.valid:
+            failed_count += 1
+            return
 
-            key = f"{collection_id}/{capture_point_id}/{out.pose.angle_name}.jpg"
-            stored = storage.upload_bytes(settings.minio_bucket_raw, key, out.image_bytes, content_type="image/jpeg")
+        key = f"{collection_id}/{capture_point_id}/{out.pose.angle_name}.jpg"
+        stored = storage.upload_bytes(settings.minio_bucket_raw, key, out.image_bytes, content_type="image/jpeg")
 
-            with SessionLocal() as db:
-                db.add(
-                    Capture(
-                        collection_id=cid,
-                        capture_point_id=pid,
-                        angle_name=out.pose.angle_name,
-                        heading=out.pose.heading,
-                        pitch=out.pose.pitch,
-                        roll=out.pose.roll,
-                        altitude=out.pose.altitude,
-                        latitude=out.pose.latitude,
-                        longitude=out.pose.longitude,
-                        geom=WKTElement(f"POINT({out.pose.longitude} {out.pose.latitude})", srid=4326),
-                        provider=provider_cfg.id,
-                        bucket=stored.bucket,
-                        storage_key=stored.key,
-                        format="jpg",
-                        size_bytes=stored.size_bytes,
-                        sha256_hash=stored.sha256_hash,
-                        status="completed",
-                        captured_at=datetime.now(timezone.utc),
-                    )
+        with SessionLocal() as db:
+            db.add(
+                Capture(
+                    collection_id=cid,
+                    capture_point_id=pid,
+                    angle_name=out.pose.angle_name,
+                    heading=out.pose.heading,
+                    pitch=out.pose.pitch,
+                    roll=out.pose.roll,
+                    altitude=out.pose.altitude,
+                    latitude=out.pose.latitude,
+                    longitude=out.pose.longitude,
+                    geom=WKTElement(f"POINT({out.pose.longitude} {out.pose.latitude})", srid=4326),
+                    provider=provider_cfg.id,
+                    bucket=stored.bucket,
+                    storage_key=stored.key,
+                    format="jpg",
+                    size_bytes=stored.size_bytes,
+                    sha256_hash=stored.sha256_hash,
+                    status="completed",
+                    captured_at=datetime.now(timezone.utc),
                 )
-                col = db.get(Collection, cid)
-                if col:
-                    col.completed_captures += 1
-                db.commit()
-            captured_count += 1
+            )
+            col = db.get(Collection, cid)
+            if col:
+                col.completed_captures += 1
+            log_collection_event(
+                db,
+                cid,
+                "angle_captured",
+                f"Ponto #{point.execution_order} ({out.pose.latitude:.5f}, {out.pose.longitude:.5f}) — {out.pose.angle_name} ({out.pose.heading:.0f}°)",
+            )
+            db.commit()
+        captured_count += 1
+
+    try:
+        runner.capture_poses(provider_cfg, poses, on_capture=handle_capture)
     except Exception as exc:  # noqa: BLE001
         with SessionLocal() as db:
             pt = db.get(CapturePoint, pid)

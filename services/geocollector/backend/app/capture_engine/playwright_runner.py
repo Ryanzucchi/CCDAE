@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from playwright.sync_api import sync_playwright
 
@@ -101,7 +102,12 @@ class PlaywrightCaptureRunner:
         self.stabilize_ms = stabilize_ms
         self.settings = get_settings()
 
-    def capture_poses(self, provider: ProviderConfig, poses: list[CameraPose]) -> list[CaptureOutput]:
+    def capture_poses(
+        self,
+        provider: ProviderConfig,
+        poses: list[CameraPose],
+        on_capture: Callable[[CaptureOutput], None] | None = None,
+    ) -> list[CaptureOutput]:
         html = _build_cesium_html(provider, self.settings.cesium_ion_token)
         outputs: list[CaptureOutput] = []
 
@@ -135,7 +141,10 @@ class PlaywrightCaptureRunner:
 
                     page.wait_for_timeout(self.stabilize_ms)
                     img_bytes = page.screenshot(type="jpeg", quality=90)
-                    outputs.append(CaptureOutput(image_bytes=img_bytes, pose=pose))
+                    output = CaptureOutput(image_bytes=img_bytes, pose=pose)
+                    if on_capture is not None:
+                        on_capture(output)
+                    outputs.append(output)
             finally:
                 browser.close()
 

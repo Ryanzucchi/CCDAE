@@ -80,11 +80,12 @@ export default function App() {
   const [captures, setCaptures] = useState<CaptureItem[]>([])
   const [progressPoints, setProgressPoints] = useState<ProgressPoint[]>([])
   const [progressEvents, setProgressEvents] = useState<ProgressEvent[]>([])
+  const [latestCapture, setLatestCapture] = useState<CaptureItem | null>(null)
   const [feedback, setFeedback] = useState<string>('')
 
   // Route creation / import / generation state
   const [routeName, setRouteName] = useState('')
-  const [coordsText, setCoordsText] = useState('-15.6014,-56.0979\n-15.6020,-56.0985\n-15.6028,-56.0991')
+  const [coordsText, setCoordsText] = useState('-16.0715,-57.6789\n-16.0735,-57.6810\n-16.0700,-57.6760')
   const [importName, setImportName] = useState('')
   const [importFile, setImportFile] = useState<File | null>(null)
   const [genRouteId, setGenRouteId] = useState('')
@@ -157,7 +158,7 @@ export default function App() {
       }),
     )
     viewer.camera.setView({
-      destination: Cesium.Cartesian3.fromDegrees(-56.0979, -15.6014, 1500),
+      destination: Cesium.Cartesian3.fromDegrees(-57.6789, -16.0715, 2200),
     })
 
     const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas)
@@ -216,6 +217,7 @@ export default function App() {
         .then((d) => {
           setProgressPoints(d.points || [])
           setProgressEvents(d.events || [])
+          setLatestCapture(d.latest_capture || null)
         })
         .catch(() => {})
       fetch(`${API_BASE}/collections/${selectedCollection}/captures?per_page=100`)
@@ -237,7 +239,7 @@ export default function App() {
         // fallback to polling
       }
     }
-    const timer = setInterval(fetchDetails, 3000)
+    const timer = setInterval(fetchDetails, 1500)
     return () => {
       clearInterval(timer)
       ws?.close()
@@ -310,6 +312,28 @@ export default function App() {
     setFeedback(res.ok ? `Coleção criada: ${data.name}` : `Erro: ${data.detail}`)
     if (data.id) setSelectedCollection(data.id)
     setColName('')
+    loadAll()
+  }
+
+  const createCaceresGridRoute = async (stepMeters: number) => {
+    const rRes = await fetch(`${API_BASE}/routes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: `Cáceres MT - Grade ${stepMeters}m`, points: [] }),
+    })
+    const rData = await rRes.json()
+    if (!rRes.ok) return
+    const gRes = await fetch(`${API_BASE}/routes/${rData.id}/generate-points`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'grid',
+        bbox: [-16.095, -57.705, -16.045, -57.650],
+        step_meters: stepMeters,
+      }),
+    })
+    const gData = await gRes.json()
+    setFeedback(`Rota Cáceres criada com ${gData.added_points} pontos (grade ${stepMeters}m)`)
     loadAll()
   }
 
@@ -404,6 +428,16 @@ export default function App() {
               <button onClick={uploadRouteFile} style={btnStyle}>Importar Rota</button>
             </div>
             <div style={cardStyle}>
+              <h3 style={{ marginTop: 0 }}>Explorar Cáceres (MT) — Grade Automática</h3>
+              <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 0 }}>
+                Gera uma malha de pontos cobrindo toda a área urbana de Cáceres (-16.095, -57.705 até -16.045, -57.650).
+              </p>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => createCaceresGridRoute(1000)} style={btnStyle}>Grade 1km (~36 pts)</button>
+                <button onClick={() => createCaceresGridRoute(500)} style={btnStyle}>Grade 500m (~132 pts)</button>
+              </div>
+            </div>
+            <div style={cardStyle}>
               <h3 style={{ marginTop: 0 }}>Gerar Pontos Automáticos</h3>
               <select value={genRouteId} onChange={(e) => setGenRouteId(e.target.value)} style={inputStyle}>
                 {routes.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.points_count} pts)</option>)}
@@ -483,7 +517,24 @@ export default function App() {
               </div>
             ))}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+            <div style={cardStyle}>
+              <h4 style={{ marginTop: 0 }}>Visão ao Vivo do Bot (Última Foto)</h4>
+              {latestCapture?.presigned_url ? (
+                <div>
+                  <img src={latestCapture.presigned_url} alt={latestCapture.angle_name} style={{ width: '100%', borderRadius: 8, border: '1px solid #38bdf8' }} />
+                  <div style={{ fontSize: 12, marginTop: 8 }}>
+                    <strong>{latestCapture.angle_name}</strong> ({latestCapture.heading}° / {latestCapture.pitch}°)
+                    <div style={{ color: '#94a3b8' }}>
+                      Coord: {latestCapture.latitude.toFixed(6)}, {latestCapture.longitude.toFixed(6)} • Alt: {latestCapture.altitude}m
+                    </div>
+                    <div style={{ color: '#64748b' }}>{new Date(latestCapture.captured_at).toLocaleTimeString()}</div>
+                  </div>
+                </div>
+              ) : (
+                <p style={{ fontSize: 13, color: '#94a3b8' }}>Aguardando a primeira foto ser capturada...</p>
+              )}
+            </div>
             <div style={cardStyle}>
               <h4 style={{ marginTop: 0 }}>Pontos da Coleção</h4>
               {progressPoints.map((pt) => (

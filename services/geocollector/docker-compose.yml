@@ -1,0 +1,149 @@
+services:
+  postgres-postgis:
+    image: postgis/postgis:16-3.4
+    container_name: geocollector-postgis
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-geocollector}
+      POSTGRES_USER: ${POSTGRES_USER:-geocollector}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geocollector_secret}
+    ports:
+      - "${POSTGRES_PORT:-5533}:5432"
+    volumes:
+      - geocollector_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-geocollector} -d ${POSTGRES_DB:-geocollector}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - geocollector_internal
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: geocollector-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - geocollector_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - geocollector_internal
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    container_name: geocollector-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-geocollector_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-geocollector_minio_secret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - geocollector_minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - geocollector_internal
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: geocollector-api
+    env_file:
+      - .env
+    ports:
+      - "${API_PORT:-8300}:8000"
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - geocollector_internal
+      - rede_local
+    restart: unless-stopped
+
+  capture-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: geocollector-capture-worker
+    env_file:
+      - .env
+    shm_size: ${CAPTURE_SHM_SIZE:-2gb}
+    command: ["celery", "-A", "app.worker_manager.celery_app:celery_app", "worker", "-Q", "captures,collections,routes", "-c", "1", "--loglevel=info"]
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - geocollector_internal
+    restart: unless-stopped
+
+  processing-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: geocollector-processing-worker
+    env_file:
+      - .env
+    command: ["celery", "-A", "app.worker_manager.celery_app:celery_app", "worker", "-Q", "processing,exports", "-c", "2", "--loglevel=info"]
+    depends_on:
+      postgres-postgis:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - geocollector_internal
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: geocollector-frontend
+    ports:
+      - "${FRONTEND_PORT:-5174}:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:${API_PORT:-8300}
+    depends_on:
+      - api
+    networks:
+      - geocollector_internal
+    restart: unless-stopped
+
+networks:
+  geocollector_internal:
+    driver: bridge
+  rede_local:
+    external: true
+
+volumes:
+  geocollector_pgdata:
+  geocollector_redis:
+  geocollector_minio:

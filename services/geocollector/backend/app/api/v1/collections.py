@@ -1,0 +1,238 @@
+import asyncio
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.collection_manager.service import (
+    create_collection_from_route,
+    estimate_collection,
+    log_collection_event,
+)
+from app.core.config import get_settings
+from app.core.security import require_api_key
+from app.db.session import SessionLocal, get_db
+from app.spatial_repository.models import Capture, CapturePoint, Collection, CollectionEvent
+from app.storage_engine.minio_storage import MinIOStorage
+from app.worker_manager.tasks import run_collection_task
+
+router = APIRouter(prefix="/collections", tags=["Collections"], dependencies=[Depends(require_api_key)])
+
+
+class CreateCollectionRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    route_id: uuid.UUID
+    provider: str = Field(default="cesium_osm")
+    camera_mode: str = Field(default="fixed", pattern="^(fixed|orbit)$")
+    camera_config: dict | None = None
+
+
+def _serialize_collection(c: Collection) -> dict:
+    progress_pct = round((c.completed_captures / c.total_expected_captures) * 100.0, 2) if c.total_expected_captures else 0.0
+    return {
+        "id": str(c.id),
+        "name": c.name,
+        "route_id": str(c.route_id),
+        "status": c.status,
+        "provider": c.provider,
+        "camera_mode": c.camera_mode,
+        "camera_config": c.camera_config,
+        "total_points": c.total_points,
+        "total_expected_captures": c.total_expected_captures,
+        "completed_captures": c.completed_captures,
+        "failed_captures": c.failed_captures,
+        "progress_pct": progress_pct,
+        "estimate": estimate_collection(c.total_points),
+        "started_at": c.started_at.isoformat() if c.started_at else None,
+        "finished_at": c.finished_at.isoformat() if c.finished_at else None,
+        "created_at": c.created_at.isoformat(),
+    }
+
+
+@router.get("")
+def list_collections(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> dict:
+    total = db.scalar(select(func.count()).select_from(Collection)) or 0
+    rows = db.scalars(
+        select(Collection).order_by(Collection.created_at.desc()).offset((page - 1) * per_page).limit(per_page)
+    ).all()
+    return {"total": total, "page": page, "per_page": per_page, "items": [_serialize_collection(c) for c in rows]}
+
+
+@router.post("", status_code=201)
+def create_collection(payload: CreateCollectionRequest, db: Session = Depends(get_db)) -> dict:
+    try:
+        col = create_collection_from_route(
+            db,
+            name=payload.name,
+            route_id=payload.route_id,
+            provider=payload.provider,
+            camera_mode=payload.camera_mode,
+            camera_config=payload.camera_config,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _serialize_collection(col)
+
+
+@router.get("/{collection_id}")
+def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    return _serialize_collection(col)
+
+
+@router.post("/{collection_id}/start")
+def start_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    col.status = "queued"
+    log_collection_event(db, collection_id, "collection_queued", "Collection queued for execution.")
+    db.commit()
+    run_collection_task.delay(str(collection_id))
+    return _serialize_collection(col)
+
+
+@router.post("/{collection_id}/pause")
+def pause_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    col.status = "paused"
+    log_collection_event(db, collection_id, "collection_paused", "Collection paused by operator.")
+    db.commit()
+    return _serialize_collection(col)
+
+
+@router.post("/{collection_id}/resume")
+def resume_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    col.status = "queued"
+    log_collection_event(db, collection_id, "collection_resumed", "Collection resumed from pending points.")
+    db.commit()
+    run_collection_task.delay(str(collection_id))
+    return _serialize_collection(col)
+
+
+@router.post("/{collection_id}/cancel")
+def cancel_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    col.status = "cancelled"
+    log_collection_event(db, collection_id, "collection_cancelled", "Collection cancelled by operator.")
+    db.commit()
+    return _serialize_collection(col)
+
+
+@router.get("/{collection_id}/progress")
+def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    points = db.scalars(
+        select(CapturePoint).where(CapturePoint.collection_id == collection_id).order_by(CapturePoint.execution_order)
+    ).all()
+    events = db.scalars(
+        select(CollectionEvent).where(CollectionEvent.collection_id == collection_id).order_by(CollectionEvent.created_at.desc()).limit(25)
+    ).all()
+
+    return {
+        "collection": _serialize_collection(col),
+        "points": [
+            {
+                "id": str(p.id),
+                "order": p.execution_order,
+                "latitude": p.latitude,
+                "longitude": p.longitude,
+                "status": p.status,
+                "attempts": p.attempts,
+                "last_error": p.last_error,
+            }
+            for p in points
+        ],
+        "events": [
+            {
+                "id": str(e.id),
+                "event_type": e.event_type,
+                "message": e.message,
+                "created_at": e.created_at.isoformat(),
+            }
+            for e in events
+        ],
+    }
+
+
+@router.get("/{collection_id}/captures")
+def collection_captures(
+    collection_id: uuid.UUID,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(48, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> dict:
+    total = db.scalar(select(func.count()).select_from(Capture).where(Capture.collection_id == collection_id)) or 0
+    rows = db.scalars(
+        select(Capture)
+        .where(Capture.collection_id == collection_id)
+        .order_by(Capture.captured_at.desc())
+        .offset((page - 1) * per_page)
+        .limit(per_page)
+    ).all()
+    storage = MinIOStorage(get_settings())
+    items = []
+    for cap in rows:
+        try:
+            url = storage.presigned_get_url(cap.bucket, cap.storage_key)
+        except Exception:
+            url = None
+        items.append(
+            {
+                "id": str(cap.id),
+                "capture_point_id": str(cap.capture_point_id),
+                "angle_name": cap.angle_name,
+                "heading": cap.heading,
+                "pitch": cap.pitch,
+                "roll": cap.roll,
+                "altitude": cap.altitude,
+                "latitude": cap.latitude,
+                "longitude": cap.longitude,
+                "provider": cap.provider,
+                "size_bytes": cap.size_bytes,
+                "sha256_hash": cap.sha256_hash,
+                "status": cap.status,
+                "presigned_url": url,
+                "captured_at": cap.captured_at.isoformat(),
+            }
+        )
+    return {"total": total, "page": page, "per_page": per_page, "items": items}
+
+
+ws_router = APIRouter(prefix="/collections", tags=["Collections WS"])
+
+
+@ws_router.websocket("/{collection_id}/ws")
+async def collection_progress_ws(websocket: WebSocket, collection_id: uuid.UUID) -> None:
+    await websocket.accept()
+    try:
+        while True:
+            with SessionLocal() as db:
+                col = db.get(Collection, collection_id)
+                if col is None:
+                    await websocket.send_json({"error": "Collection not found"})
+                    break
+                await websocket.send_json(_serialize_collection(col))
+                if col.status in ("completed", "completed_with_errors", "cancelled"):
+                    break
+            await asyncio.sleep(2)
+    except WebSocketDisconnect:
+        pass

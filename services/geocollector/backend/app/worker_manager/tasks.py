@@ -9,11 +9,16 @@ from app.capture_engine.playwright_runner import PlaywrightCaptureRunner
 from app.capture_engine.streetview_runner import StreetViewCaptureRunner
 from app.collection_manager.service import log_collection_event
 from app.core.config import get_settings
+from app.core.quota_guard import MonthlyQuotaExceededError, reserve_google_request_slot
 from app.db.session import SessionLocal
 from app.processing_engine.validator import validate_captured_image
-from app.rendering_engine.camera import DEFAULT_EIGHT_PERSPECTIVES, compute_camera_pose
+from app.rendering_engine.camera import (
+    DEFAULT_EIGHT_PERSPECTIVES,
+    compute_camera_pose,
+    compute_street_facade_poses,
+)
 from app.rendering_engine.providers import resolve_provider
-from app.spatial_repository.models import Capture, CapturePoint, Collection, Worker
+from app.spatial_repository.models import Capture, CapturePoint, Collection, RoutePoint, Worker
 from app.storage_engine.minio_storage import MinIOStorage
 from app.worker_manager.celery_app import celery_app
 
@@ -54,7 +59,7 @@ def run_collection_task(self, collection_id: str) -> dict:
 
         pending_points = db.scalars(
             select(CapturePoint)
-            .where(CapturePoint.collection_id == cid, CapturePoint.status.in_(["pending", "failed"]))
+            .where(CapturePoint.collection_id == cid, CapturePoint.status.in_(["pending", "failed", "running"]))
             .order_by(CapturePoint.execution_order)
         ).all()
 
@@ -118,21 +123,35 @@ def capture_point_task(self, collection_id: str, capture_point_id: str) -> dict:
         cam_cfg = collection.camera_config or {}
         lat, lon = point.latitude, point.longitude
         mode = collection.camera_mode
+        route_point = db.get(RoutePoint, point.route_point_id)
+        road_azimuth = float((route_point.metadata_json or {}).get("azimuth", 0.0)) if route_point else 0.0
 
-    poses = [
-        compute_camera_pose(
-            target_lat=lat,
-            target_lon=lon,
-            perspective=persp,
-            mode=mode,
-            altitude=float(cam_cfg.get("altitude", 120.0)),
-            distance=float(cam_cfg.get("distance", 80.0)),
-            pitch_override=cam_cfg.get("pitch"),
-            roll_override=cam_cfg.get("roll"),
-        )
-        for persp in DEFAULT_EIGHT_PERSPECTIVES
-        if persp.name not in existing_angles
-    ]
+    if mode == "street_facades":
+        poses = [
+            pose
+            for pose in compute_street_facade_poses(
+                target_lat=lat,
+                target_lon=lon,
+                road_azimuth_deg=road_azimuth,
+                pitch=float(cam_cfg.get("pitch", 5.0)),
+            )
+            if pose.angle_name not in existing_angles
+        ]
+    else:
+        poses = [
+            compute_camera_pose(
+                target_lat=lat,
+                target_lon=lon,
+                perspective=persp,
+                mode=mode,
+                altitude=float(cam_cfg.get("altitude", 120.0)),
+                distance=float(cam_cfg.get("distance", 80.0)),
+                pitch_override=cam_cfg.get("pitch"),
+                roll_override=cam_cfg.get("roll"),
+            )
+            for persp in DEFAULT_EIGHT_PERSPECTIVES
+            if persp.name not in existing_angles
+        ]
 
     if not poses:
         with SessionLocal() as db:
@@ -214,8 +233,40 @@ def capture_point_task(self, collection_id: str, capture_point_id: str) -> dict:
             db.commit()
         captured_count += 1
 
+    def reserve_quota() -> None:
+        with SessionLocal() as db:
+            reserve_google_request_slot(
+                db,
+                provider=provider_cfg.id,
+                count=1,
+                requested_limit=settings.google_monthly_quota_limit,
+            )
+
     try:
-        runner.capture_poses(provider_cfg, poses, on_capture=handle_capture)
+        if provider_cfg.imagery_type == "street_view":
+            runner.capture_poses(
+                provider_cfg,
+                poses,
+                on_capture=handle_capture,
+                before_image_request=reserve_quota,
+            )
+        else:
+            if provider_cfg.id == "google_3d_tiles":
+                reserve_quota()
+            runner.capture_poses(provider_cfg, poses, on_capture=handle_capture)
+    except MonthlyQuotaExceededError as q_exc:
+        with SessionLocal() as db:
+            pt = db.get(CapturePoint, pid)
+            col = db.get(Collection, cid)
+            if pt:
+                pt.status = "pending"
+                pt.last_error = str(q_exc)
+            if col:
+                col.status = "paused"
+                log_collection_event(db, cid, "quota_paused", str(q_exc))
+            db.commit()
+        _touch_worker("captures", "online")
+        return {"status": "quota_paused", "captured": captured_count, "message": str(q_exc)}
     except Exception as exc:  # noqa: BLE001
         with SessionLocal() as db:
             pt = db.get(CapturePoint, pid)

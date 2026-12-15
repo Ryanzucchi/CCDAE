@@ -90,6 +90,10 @@
                     <span class="ia-dot"></span>
                     <span x-text="providers.google_street_view === 'ok' ? 'Google Street View: Ativo' : 'Street View: definir GOOGLE_MAPS_API_KEY'"></span>
                 </span>
+                <span class="ia-pill ia-pill-ok" x-show="quota">
+                    <span class="ia-dot"></span>
+                    <span x-text="quota ? ('Cota Grátis (' + quota.year_month + '): ' + quota.used_requests + ' / ' + quota.limit_requests + ' • TRAVADA R$ 0') : ''"></span>
+                </span>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a href="/ia/anotacao-areas" class="ia-btn ia-btn-primary">Anotação de Áreas & Alturas</a>
@@ -127,12 +131,57 @@
 
         <!-- TAB: MONITORING & LIVE ROUTE -->
         <div x-show="tab === 'monitoring'" class="ia-wrap">
+            <!-- Live Progress Counter Banner (Persisted across PC reboots) -->
+            <template x-if="activeCollectionObj()">
+                <div class="ia-card" style="border-color:rgba(139,92,246,0.45);padding:14px 18px;">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+                        <div>
+                            <div style="font-size:11px;color:var(--ia-muted);text-transform:uppercase;letter-spacing:0.05em;">Contador de Progresso (Salvo no PostGIS — Retoma após reiniciar o PC)</div>
+                            <div style="font-size:16px;font-weight:700;margin-top:2px;">
+                                <span x-text="activeCollectionObj().name"></span>
+                                <span style="margin-left:8px;color:#38bdf8;" x-text="activeCollectionObj().progress_pct + '%'"></span>
+                            </div>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;">
+                            <div>
+                                <span style="color:var(--ia-muted);">Pontos: </span>
+                                <strong x-text="progressPoints.filter(p => p.status === 'completed').length + ' / ' + activeCollectionObj().total_points"></strong>
+                            </div>
+                            <div>
+                                <span style="color:var(--ia-muted);">Fotos: </span>
+                                <strong x-text="activeCollectionObj().completed_captures + ' / ' + activeCollectionObj().total_expected_captures"></strong>
+                            </div>
+                            <div x-show="quota">
+                                <span style="color:var(--ia-muted);">Cota Grátis Restante: </span>
+                                <strong style="color:#34d399;" x-text="quota ? (quota.remaining_requests + ' / ' + quota.limit_requests) : ''"></strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ia-bar" style="height:10px;margin-top:10px;">
+                        <div class="ia-bar-fill" :style="'width:' + activeCollectionObj().progress_pct + '%'"></div>
+                    </div>
+                </div>
+            </template>
+
             <!-- Hero: Live Route Map + Live Bot Camera -->
             <div class="ia-hero-2col">
                 <div class="ia-card">
                     <div class="ia-card-title">
                         <span>Demarcação da Rota ao Vivo</span>
                         <span class="ia-card-sub" x-text="activeCollectionObj() ? activeCollectionObj().name : 'Selecione uma coleção'"></span>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center;">
+                        <select x-model="selectedDistrictId" class="ia-input" style="flex:1;min-width:170px;padding:6px 10px;font-size:12px;">
+                            <template x-for="d in districts" :key="'live-d-' + d.id">
+                                <option :value="d.id" x-text="d.nome + ' (' + d.km_vias + ' km)'"></option>
+                            </template>
+                        </select>
+                        <select x-model.number="districtStepMeters" class="ia-input" style="width:140px;padding:6px 10px;font-size:12px;">
+                            <option :value="20">Fixo 20m</option>
+                            <option :value="35">Fixo 35m</option>
+                            <option :value="50">Fixo 50m</option>
+                        </select>
+                        <button @click="generateAndTraceDistrictOnLiveMap()" class="ia-btn ia-btn-primary ia-btn-sm">Traçar Rota no Mapa</button>
                     </div>
                     <div id="geocollector-live-map" style="height: 360px; width: 100%; border-radius: 10px; z-index: 1; background: #09090b;"></div>
                     <div class="ia-legend">
@@ -289,6 +338,39 @@
             </div>
 
             <div style="display:flex;flex-direction:column;gap:14px;">
+                <div class="ia-card" style="border-color:rgba(139,92,246,0.4);">
+                    <div class="ia-card-title"><span>Gerar Rota de Ruas por Distrito (47 Distritos + Azimute)</span></div>
+                    <p style="font-size:12px;color:var(--ia-muted);margin:0 0 10px 0;">Gera pontos somente sobre as ruas reais (<code>mobility.via_transitos</code>) com ângulo exato para o modo <strong>2 Fachadas</strong> (4× mais economia na cota grátis).</p>
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        <select x-model="selectedDistrictId" class="ia-input">
+                            <template x-for="d in districts" :key="d.id">
+                                <option :value="d.id" x-text="d.nome + ' (' + d.vias_count + ' vias • ' + d.km_vias + ' km)'"></option>
+                            </template>
+                        </select>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <select x-model.number="districtStepMeters" class="ia-input" style="max-width:170px;">
+                                <option :value="50">A cada 50m (rápido)</option>
+                                <option :value="35">A cada 35m (recomendado)</option>
+                                <option :value="20">A cada 20m (lote a lote)</option>
+                            </select>
+                            <button @click="generateDistrictRoute()" class="ia-btn ia-btn-primary">Gerar Rota do Distrito</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ia-card">
+                    <div class="ia-card-title"><span>Pré-varredura Grátis (/metadata) & Deduplicação</span></div>
+                    <p style="font-size:12px;color:var(--ia-muted);margin:0 0 10px 0;">Remove pontos sem Street View e panoramas duplicados sem gastar nada da cota de 9.800/mês.</p>
+                    <div style="display:flex;gap:8px;">
+                        <select x-model="prescanRouteId" class="ia-input">
+                            <template x-for="r in routes" :key="'ps-' + r.id">
+                                <option :value="r.id" x-text="r.name + ' (' + r.points_count + ' pts)'"></option>
+                            </template>
+                        </select>
+                        <button @click="prescanRoute()" class="ia-btn ia-btn-ghost" style="white-space:nowrap;">Varrer Grátis</button>
+                    </div>
+                </div>
+
                 <div class="ia-card">
                     <div class="ia-card-title"><span>Explorar Cáceres (MT) — Grade Automática</span></div>
                     <p style="font-size:12px;color:var(--ia-muted);margin:0 0 12px 0;">Gera uma malha cobrindo toda a área urbana de Cáceres (-16.095, -57.705 até -16.045, -57.650).</p>
@@ -349,6 +431,7 @@
                     <div>
                         <label class="ia-label">Modo de Câmera</label>
                         <select x-model="colMode" class="ia-input">
+                            <option value="street_facades">2 Fachadas (Esq. + Dir. da Rua — 4× economia na cota grátis)</option>
                             <option value="fixed">Fixed Position (8 perspectivas por ponto)</option>
                             <option value="orbit">Orbit (ao redor do imóvel)</option>
                         </select>
@@ -399,6 +482,11 @@
                 tab: 'monitoring',
                 health: {},
                 providers: {},
+                quota: null,
+                districts: [],
+                selectedDistrictId: '',
+                districtStepMeters: 35,
+                prescanRouteId: '',
                 routes: [],
                 collections: [],
                 workers: [],
@@ -416,7 +504,7 @@
                 colName: '',
                 colRouteId: '',
                 colProvider: 'google_street_view',
-                colMode: 'fixed',
+                colMode: 'street_facades',
                 altitude: 250,
                 distance: 80,
                 width: 640,
@@ -430,6 +518,7 @@
 
                 async init() {
                     setTimeout(() => this.initLiveMap(), 120);
+                    this.loadDistricts();
                     await this.loadAll();
                     setInterval(() => this.loadAll(), 4000);
                     setInterval(() => { if (this.selectedCollection) this.fetchDetails(); }, 2000);
@@ -465,41 +554,58 @@
                     liveLayer.clearLayers();
                     if (!this.progressPoints.length) return;
 
-                    const latlngs = this.progressPoints.map(p => [p.latitude, p.longitude]);
-                    L.polyline(latlngs, { color: '#8b5cf6', weight: 3, opacity: 0.85, dashArray: '6 6' }).addTo(liveLayer);
+                    // Group points by street (via_id) so polylines follow the physical streets without jumping across blocks
+                    const byVia = new Map();
+                    const allLatLngs = [];
+                    this.progressPoints.forEach(p => {
+                        const ll = [p.latitude, p.longitude];
+                        allLatLngs.push(ll);
+                        const key = p.via_id != null ? String(p.via_id) : '__single__';
+                        if (!byVia.has(key)) byVia.set(key, []);
+                        byVia.get(key).push(p);
+                    });
 
-                    const completedPts = this.progressPoints.filter(p => p.status === 'completed').map(p => [p.latitude, p.longitude]);
-                    if (completedPts.length >= 2) {
-                        L.polyline(completedPts, { color: '#10b981', weight: 4, opacity: 0.95 }).addTo(liveLayer);
-                    }
+                    byVia.forEach(pts => {
+                        const coords = pts.map(p => [p.latitude, p.longitude]);
+                        if (coords.length >= 2) {
+                            L.polyline(coords, { color: '#a78bfa', weight: 3.5, opacity: 0.9 }).addTo(liveLayer);
+                        }
+                        const doneCoords = pts.filter(p => p.status === 'completed').map(p => [p.latitude, p.longitude]);
+                        if (doneCoords.length >= 2) {
+                            L.polyline(doneCoords, { color: '#10b981', weight: 4.5, opacity: 0.95 }).addTo(liveLayer);
+                        }
+                    });
 
                     this.progressPoints.forEach(pt => {
                         const color = pt.status === 'completed' ? '#10b981'
                             : pt.status === 'running' ? '#f59e0b'
-                            : pt.status === 'failed' ? '#f43f5e' : '#71717a';
+                            : pt.status === 'failed' ? '#f43f5e' : '#e4e4e7';
+                        const metaTip = pt.via_nome
+                            ? `#${pt.order} • ${pt.via_nome} (${pt.distance_m ?? 0}m | passo ${pt.step_meters ?? '-'}m | az ${pt.azimuth ?? 0}°) • ${pt.status}`
+                            : `#${pt.order} • ${pt.status}`;
                         L.circleMarker([pt.latitude, pt.longitude], {
-                            radius: pt.status === 'running' ? 9 : 6,
-                            color: '#fff',
-                            weight: 1.5,
+                            radius: pt.status === 'running' ? 8 : 4.5,
+                            color: '#18181b',
+                            weight: 1.2,
                             fillColor: color,
                             fillOpacity: 0.95,
-                        }).bindTooltip(`#${pt.order} • ${pt.status}`).addTo(liveLayer);
+                        }).bindTooltip(metaTip).addTo(liveLayer);
                     });
 
                     // Show heading ray for latest capture
                     if (this.latestCapture) {
                         const rad = (this.latestCapture.heading * Math.PI) / 180;
-                        const dLat = Math.cos(rad) * 0.0012;
-                        const dLon = Math.sin(rad) * 0.0012;
+                        const dLat = Math.cos(rad) * 0.0008;
+                        const dLon = Math.sin(rad) * 0.0008;
                         L.polyline([
                             [this.latestCapture.latitude, this.latestCapture.longitude],
                             [this.latestCapture.latitude + dLat, this.latestCapture.longitude + dLon],
                         ], { color: '#38bdf8', weight: 4 }).addTo(liveLayer);
                     }
 
-                    if (fittedCollectionId !== this.selectedCollection && latlngs.length) {
+                    if (fittedCollectionId !== this.selectedCollection && allLatLngs.length) {
                         fittedCollectionId = this.selectedCollection;
-                        liveMap.fitBounds(L.latLngBounds(latlngs).pad(0.25));
+                        liveMap.fitBounds(L.latLngBounds(allLatLngs).pad(0.18));
                     }
                 },
 
@@ -543,10 +649,12 @@
                         ]);
                         this.health = h.services || {};
                         this.providers = h.providers || {};
+                        this.quota = h.quota || null;
                         this.routes = r.items || [];
                         this.collections = c.items || [];
                         this.workers = w.items || [];
                         if (!this.colRouteId && this.routes[0]) this.colRouteId = this.routes[0].id;
+                        if (!this.prescanRouteId && this.routes[0]) this.prescanRouteId = this.routes[0].id;
                         if (!this.selectedCollection && this.collections.length) {
                             const withCaps = this.collections.find(x => x.completed_captures > 0);
                             this.selectedCollection = (withCaps || this.collections[0]).id;
@@ -650,9 +758,70 @@
                         : [...this.compareIds.slice(-3), id];
                 },
 
+                async loadDistricts() {
+                    try {
+                        const d = await fetch('/ia/geocollector-districts').then(x => x.json());
+                        this.districts = d.items || [];
+                        if (!this.selectedDistrictId && this.districts[0]) this.selectedDistrictId = this.districts[0].id;
+                    } catch (e) {}
+                },
+
+                async generateAndTraceDistrictOnLiveMap() {
+                    if (!this.selectedDistrictId) return;
+                    const res = await fetch(`/ia/geocollector-districts/${this.selectedDistrictId}/generate-route`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
+                        body: JSON.stringify({ step_meters: this.districtStepMeters }),
+                    });
+                    const routeData = await res.json();
+                    if (!res.ok || !routeData.id) {
+                        this.feedback = `Erro: ${routeData.detail || 'falha ao gerar rota'}`;
+                        return;
+                    }
+                    const colData = await this.apiPost('/collections', {
+                        name: `Street View • ${routeData.name}`,
+                        route_id: routeData.id,
+                        provider: 'google_street_view',
+                        camera_mode: 'street_facades',
+                        camera_config: { altitude: 2.5, distance: 0, width: 640, height: 640, pitch: 5, roll: 0, fov: 90, load_timeout_ms: 20000, stabilize_ms: 1000, max_retries: 3 },
+                    });
+                    if (colData.id) {
+                        this.selectedCollection = colData.id;
+                        fittedCollectionId = '';
+                        this.feedback = `Rota traçada no mapa: ${routeData.name} (${routeData.points_count} pontos equidistantes de ${this.districtStepMeters}m • ${routeData.points_count * 2} fotos 2 fachadas).`;
+                        await this.loadAll();
+                        await this.fetchDetails();
+                    }
+                },
+
+                async generateDistrictRoute() {
+                    if (!this.selectedDistrictId) return;
+                    const res = await fetch(`/ia/geocollector-districts/${this.selectedDistrictId}/generate-route`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
+                        body: JSON.stringify({ step_meters: this.districtStepMeters }),
+                    });
+                    const d = await res.json();
+                    this.feedback = res.ok
+                        ? `Rota gerada: ${d.name} (${d.points_count} pontos sobre ruas reais com azimute)!`
+                        : `Erro: ${d.detail || 'falha ao gerar rota do distrito'}`;
+                    if (d.id) { this.colRouteId = d.id; this.prescanRouteId = d.id; }
+                    this.loadAll();
+                },
+
+                async prescanRoute() {
+                    if (!this.prescanRouteId) return;
+                    const d = await this.apiPost(`/routes/${this.prescanRouteId}/prescan-streetview`);
+                    this.feedback = d.unique_panos !== undefined
+                        ? `Pré-varredura grátis concluída: ${d.unique_panos} panoramas únicos (${d.estimated_photos_2_sides} fotos 2 lados ≈ ${d.estimated_free_months} mês grátis; ${d.removed_duplicates} duplicados e ${d.removed_uncovered} sem cobertura removidos).`
+                        : `Aviso: ${d.detail || 'falha na pré-varredura'}`;
+                    this.loadAll();
+                },
+
                 estimatedImages() {
                     const r = this.routes.find(x => x.id === this.colRouteId);
-                    return (r ? r.points_count : 0) * 8;
+                    const angles = this.colMode === 'street_facades' ? 2 : 8;
+                    return (r ? r.points_count : 0) * angles;
                 },
                 estimatedMb() {
                     return ((this.estimatedImages() * 280) / 1024).toFixed(2);

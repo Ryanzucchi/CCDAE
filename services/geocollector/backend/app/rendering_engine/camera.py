@@ -87,3 +87,42 @@ def compute_camera_pose(
         )
 
     raise ValueError(f"Unsupported camera mode: {mode}")
+
+
+def compute_street_facade_poses(
+    *,
+    target_lat: float,
+    target_lon: float,
+    road_azimuth_deg: float = 0.0,
+    pitch: float = 5.0,
+    altitude: float = 2.5,
+) -> list[CameraPose]:
+    """
+    Computes 2 perpendicular street-level perspectives (right & left facades)
+    relative to the road azimuth — cutting Street View quota consumption by 75%
+    compared to 8 angles while facing buildings, windows, and electrical panels directly.
+    """
+    right_heading = round((road_azimuth_deg + 90.0) % 360.0, 2)
+    left_heading = round((road_azimuth_deg - 90.0) % 360.0, 2)
+    return [
+        CameraPose(
+            latitude=target_lat,
+            longitude=target_lon,
+            altitude=altitude,
+            heading=right_heading,
+            pitch=pitch,
+            roll=0.0,
+            angle_name="facade_right",
+            mode="street_facades",
+        ),
+        CameraPose(
+            latitude=target_lat,
+            longitude=target_lon,
+            altitude=altitude,
+            heading=left_heading,
+            pitch=pitch,
+            roll=0.0,
+            angle_name="facade_left",
+            mode="street_facades",
+        ),
+    ]

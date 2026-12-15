@@ -6,6 +6,31 @@ from app.rendering_engine.camera import CameraPose
 from app.rendering_engine.providers import ProviderConfig
 
 
+def prescan_streetview_metadata(
+    lat: float,
+    lon: float,
+    api_key: str,
+    radius: int = 100,
+    timeout_seconds: float = 10.0,
+) -> dict:
+    """
+    Calls ONLY the 100% FREE `/maps/api/streetview/metadata` endpoint.
+    Does NOT consume the 9,800/month free image quota.
+    """
+    with httpx.Client(timeout=timeout_seconds) as client:
+        resp = client.get(
+            StreetViewCaptureRunner.METADATA_URL,
+            params={
+                "location": f"{lat},{lon}",
+                "radius": radius,
+                "source": "outdoor",
+                "key": api_key,
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+
 class StreetViewCaptureRunner:
     """Fetches official street-level imagery + exact capture date & camera coordinates via Google Street View Static API."""
 
@@ -24,9 +49,10 @@ class StreetViewCaptureRunner:
         provider: ProviderConfig,
         poses: list[CameraPose],
         on_capture: Callable[[CaptureOutput], None] | None = None,
+        before_image_request: Callable[[], None] | None = None,
     ) -> list[CaptureOutput]:
         if not provider.api_key:
-            raise RuntimeError("Provider 'google_street_view' requires GOOGLE_MAPS_API_KEY configured in .env")
+            raise RuntimeError("Provider 'google_street_view' requires GOOGLE_MAPS_API_KEY configured in services/geocollector/.env")
         if not poses:
             return []
 
@@ -34,6 +60,7 @@ class StreetViewCaptureRunner:
         base_lat, base_lon = poses[0].latitude, poses[0].longitude
 
         with httpx.Client(timeout=self.timeout_seconds) as client:
+            # Metadata call is 100% FREE (does not count toward image quota)
             meta_resp = client.get(
                 self.METADATA_URL,
                 params={
@@ -55,6 +82,10 @@ class StreetViewCaptureRunner:
             real_lon = float(loc.get("lng", base_lon))
 
             for pose in poses:
+                # Hard free-tier quota guard BEFORE every single billed image request
+                if before_image_request is not None:
+                    before_image_request()
+
                 street_pitch = pose.pitch if pose.pitch > -20.0 else 5.0
                 img_resp = client.get(
                     self.IMAGE_URL,
@@ -76,7 +107,7 @@ class StreetViewCaptureRunner:
                     pitch=street_pitch,
                     roll=0.0,
                     angle_name=pose.angle_name,
-                    mode="street_view",
+                    mode=pose.mode,
                 )
                 output = CaptureOutput(
                     image_bytes=img_resp.content,

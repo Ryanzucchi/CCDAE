@@ -68,6 +68,12 @@ Route::get('/test-login', function () {
     ]);
 });
 
+Route::middleware('auth')->get('/ia/geocollector-districts', [\App\Http\Controllers\Api\GeoCollectorProxyController::class, 'listDistricts'])
+    ->name('ia.geocollector.districts');
+
+Route::middleware('auth')->post('/ia/geocollector-districts/{distritoId}/generate-route', [\App\Http\Controllers\Api\GeoCollectorProxyController::class, 'generateDistrictRoadRoute'])
+    ->name('ia.geocollector.districts.generate');
+
 Route::middleware('auth')->any('/ia/geocollector-api/{path?}', [\App\Http\Controllers\Api\GeoCollectorProxyController::class, 'proxy'])
     ->where('path', '.*')
     ->name('ia.geocollector.proxy');

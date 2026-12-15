@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     default_geo_provider: str = "cesium_osm"
     cesium_ion_token: str = ""
     google_maps_api_key: str = ""
+    google_monthly_quota_limit: int = 9800
     playwright_headless: bool = True
     capture_max_concurrency: int = 1
 

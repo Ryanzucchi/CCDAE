@@ -6,7 +6,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.capture_engine.streetview_runner import prescan_streetview_metadata
 from app.core.config import get_settings
+from app.core.quota_guard import HARD_MAX_GOOGLE_MONTHLY_REQUESTS
 from app.core.security import require_api_key
 from app.db.session import get_db
 from app.route_manager.service import (
@@ -170,3 +172,72 @@ def generate_points(route_id: uuid.UUID, payload: GeneratePointsRequest, db: Ses
     added = _persist_route_points(db, route_id, coords, start_order=current_max + 1)
     db.commit()
     return {"route_id": str(route_id), "added_points": added}
+
+
+@router.post("/{route_id}/prescan-streetview")
+def prescan_route_streetview(
+    route_id: uuid.UUID,
+    deduplicate_panos: bool = Query(default=True),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Uses ONLY the 100% FREE `/maps/api/streetview/metadata` endpoint (zero billing,
+    does not consume the 9,800/month image quota) to verify Street View coverage,
+    collect photo dates, and deduplicate repeated `pano_id` points before capture.
+    """
+    settings = get_settings()
+    api_key = settings.google_maps_api_key.strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="GOOGLE_MAPS_API_KEY não configurada. Adicione sua chave em services/geocollector/.env e reinicie os containers.",
+        )
+
+    route = db.get(Route, route_id)
+    if route is None:
+        raise HTTPException(status_code=404, detail="Route not found")
+
+    points = db.scalars(
+        select(RoutePoint).where(RoutePoint.route_id == route_id).order_by(RoutePoint.execution_order)
+    ).all()
+
+    seen_panos: set[str] = set()
+    covered = 0
+    removed_duplicates = 0
+    removed_uncovered = 0
+
+    for pt in points:
+        meta = prescan_streetview_metadata(pt.latitude, pt.longitude, api_key)
+        if meta.get("status") != "OK" or not meta.get("pano_id"):
+            if deduplicate_panos:
+                db.delete(pt)
+                removed_uncovered += 1
+            continue
+
+        pano_id = str(meta["pano_id"])
+        if deduplicate_panos and pano_id in seen_panos:
+            db.delete(pt)
+            removed_duplicates += 1
+            continue
+
+        seen_panos.add(pano_id)
+        covered += 1
+        md = dict(pt.metadata_json or {})
+        md["pano_id"] = pano_id
+        md["image_date"] = meta.get("date")
+        md["streetview_available"] = True
+        pt.metadata_json = md
+
+    db.commit()
+    photos_2_sides = covered * 2
+    months_free = round(photos_2_sides / HARD_MAX_GOOGLE_MONTHLY_REQUESTS, 2) if photos_2_sides else 0.0
+    return {
+        "route_id": str(route_id),
+        "total_scanned": len(points),
+        "unique_panos": covered,
+        "removed_duplicates": removed_duplicates,
+        "removed_uncovered": removed_uncovered,
+        "estimated_photos_2_sides": photos_2_sides,
+        "estimated_free_months": months_free,
+        "quota_cost_used": 0,
+    }

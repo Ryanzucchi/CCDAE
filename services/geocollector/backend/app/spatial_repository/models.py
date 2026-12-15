@@ -179,3 +179,17 @@ class CaptureAnnotation(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ApiQuotaUsage(Base):
+    __tablename__ = "api_quota_usage"
+    __table_args__ = (
+        Index("ix_api_quota_provider_month", "provider", "year_month", unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    year_month: Mapped[str] = mapped_column(String(7), nullable=False)
+    used_requests: Mapped[int] = mapped_column(Integer, default=0)
+    limit_requests: Mapped[int] = mapped_column(Integer, default=9800)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

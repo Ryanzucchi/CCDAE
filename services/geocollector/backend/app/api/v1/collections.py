@@ -14,7 +14,7 @@ from app.collection_manager.service import (
 from app.core.config import get_settings
 from app.core.security import require_api_key
 from app.db.session import SessionLocal, get_db
-from app.spatial_repository.models import Capture, CapturePoint, Collection, CollectionEvent
+from app.spatial_repository.models import Capture, CapturePoint, Collection, CollectionEvent, RoutePoint
 from app.storage_engine.minio_storage import MinIOStorage
 from app.worker_manager.tasks import run_collection_task
 
@@ -25,7 +25,7 @@ class CreateCollectionRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     route_id: uuid.UUID
     provider: str = Field(default="cesium_osm")
-    camera_mode: str = Field(default="fixed", pattern="^(fixed|orbit)$")
+    camera_mode: str = Field(default="fixed", pattern="^(fixed|orbit|street_facades)$")
     camera_config: dict | None = None
 
 
@@ -44,7 +44,7 @@ def _serialize_collection(c: Collection) -> dict:
         "completed_captures": c.completed_captures,
         "failed_captures": c.failed_captures,
         "progress_pct": progress_pct,
-        "estimate": estimate_collection(c.total_points),
+        "estimate": estimate_collection(c.total_points, 2 if c.camera_mode == "street_facades" else 8),
         "started_at": c.started_at.isoformat() if c.started_at else None,
         "finished_at": c.finished_at.isoformat() if c.finished_at else None,
         "created_at": c.created_at.isoformat(),
@@ -143,6 +143,10 @@ def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db))
     points = db.scalars(
         select(CapturePoint).where(CapturePoint.collection_id == collection_id).order_by(CapturePoint.execution_order)
     ).all()
+    route_pts_map = {
+        rp.id: rp.metadata_json or {}
+        for rp in db.scalars(select(RoutePoint).where(RoutePoint.route_id == col.route_id)).all()
+    }
     events = db.scalars(
         select(CollectionEvent).where(CollectionEvent.collection_id == collection_id).order_by(CollectionEvent.created_at.desc()).limit(25)
     ).all()
@@ -184,6 +188,11 @@ def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db))
                 "status": p.status,
                 "attempts": p.attempts,
                 "last_error": p.last_error,
+                "via_id": route_pts_map.get(p.route_point_id, {}).get("via_id"),
+                "via_nome": route_pts_map.get(p.route_point_id, {}).get("via_nome"),
+                "azimuth": route_pts_map.get(p.route_point_id, {}).get("azimuth"),
+                "step_meters": route_pts_map.get(p.route_point_id, {}).get("step_meters"),
+                "distance_m": route_pts_map.get(p.route_point_id, {}).get("distance_m"),
             }
             for p in points
         ],

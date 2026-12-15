@@ -52,7 +52,7 @@ def create_collection_from_route(
     if not route_points:
         raise ValueError("Selected route has no points")
 
-    angles_count = len(DEFAULT_EIGHT_PERSPECTIVES)
+    angles_count = 2 if camera_mode == "street_facades" else len(DEFAULT_EIGHT_PERSPECTIVES)
     collection = Collection(
         name=name,
         route_id=route_id,

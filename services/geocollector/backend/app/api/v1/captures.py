@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -44,6 +45,16 @@ def get_capture(capture_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
         "presigned_url": url,
         "captured_at": cap.captured_at.isoformat(),
     }
+
+
+@router.get("/{capture_id}/image")
+def get_capture_image(capture_id: uuid.UUID, db: Session = Depends(get_db)) -> Response:
+    cap = db.get(Capture, capture_id)
+    if cap is None:
+        raise HTTPException(status_code=404, detail="Capture not found")
+    storage = MinIOStorage(get_settings())
+    data = storage.download_bytes(cap.bucket, cap.storage_key)
+    return Response(content=data, media_type="image/jpeg")
 
 
 @router.post("/{capture_id}/retry")

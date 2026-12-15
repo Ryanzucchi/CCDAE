@@ -13,7 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libegl1 \
     libgles2 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -c "import urllib.request, zipfile, io, os; os.makedirs('/opt/cesium', exist_ok=True); data = urllib.request.urlopen('https://github.com/CesiumGS/cesium/releases/download/1.124/Cesium-1.124.zip', timeout=180).read(); zf = zipfile.ZipFile(io.BytesIO(data)); [((os.makedirs(os.path.dirname('/opt/cesium/' + n[13:]), exist_ok=True), open('/opt/cesium/' + n[13:], 'wb').write(zf.read(n))) if not n.endswith('/') else None) for n in zf.namelist() if n.startswith('Build/Cesium/') and n[13:]]"
 
 COPY pyproject.toml ./
 RUN pip install --upgrade pip && pip install . \

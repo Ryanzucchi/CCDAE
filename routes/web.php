@@ -67,3 +67,7 @@ Route::get('/test-login', function () {
         'hash_check' => $u ? Hash::check('12345678', $u->password) : false,
     ]);
 });
+
+Route::middleware('auth')->any('/ia/geocollector-api/{path?}', [\App\Http\Controllers\Api\GeoCollectorProxyController::class, 'proxy'])
+    ->where('path', '.*')
+    ->name('ia.geocollector.proxy');

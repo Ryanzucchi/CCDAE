@@ -39,8 +39,8 @@ def validate_captured_image(
                 return ValidationResult(False, width, height, len(data), f"Unexpected height {height} != {expected_height}")
 
             stat = ImageStat.Stat(rgb)
-            if max(stat.stddev) < 1.5:
-                return ValidationResult(False, width, height, len(data), "Captured frame appears blank or uniform")
+            if max(stat.mean) < 12.0 or max(stat.stddev) < 8.0:
+                return ValidationResult(False, width, height, len(data), "Captured frame appears blank or dark")
 
             return ValidationResult(True, width, height, len(data), None)
     except Exception as exc:  # noqa: BLE001

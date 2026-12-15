@@ -1,4 +1,9 @@
+import functools
+import http.server
 import json
+import os
+import socketserver
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from playwright.sync_api import sync_playwright
@@ -14,7 +19,7 @@ class CaptureOutput:
     pose: CameraPose
 
 
-def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "") -> str:
+def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "", cesium_base_url: str = "/cesium/") -> str:
     provider_json = json.dumps(
         {
             "imagery_type": provider.imagery_type,
@@ -27,8 +32,9 @@ def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "") -> 
 <head>
   <meta charset="utf-8" />
   <title>GeoCollector Renderer</title>
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Cesium.js"></script>
-  <link href="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+  <script>window.CESIUM_BASE_URL = {json.dumps(cesium_base_url)};</script>
+  <script src="{cesium_base_url}Cesium.js"></script>
+  <link href="{cesium_base_url}Widgets/widgets.css" rel="stylesheet" />
   <style>
     html, body, #cesiumContainer {{ width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #0b1120; }}
     .cesium-widget-credits {{ display: none !important; }}
@@ -55,6 +61,11 @@ def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "") -> 
       creditContainer: document.createElement('div'),
       baseLayer: false,
       requestRenderMode: false,
+      contextOptions: {{
+        webgl: {{
+          preserveDrawingBuffer: true,
+        }},
+      }},
     }});
 
     if (PROVIDER.imagery_type === 'google_3d_tiles' && PROVIDER.tile_url) {{
@@ -65,7 +76,7 @@ def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "") -> 
       }});
     }} else if (PROVIDER.tile_url) {{
       viewer.imageryLayers.addImageryProvider(
-        new Cesium.UrlTemplateImageryProvider({{ url: PROVIDER.tile_url, maximumLevel: 19 }})
+        new Cesium.UrlTemplateImageryProvider({{ url: PROVIDER.tile_url, maximumLevel: 17 }})
       );
     }} else {{
       viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({{}}));
@@ -87,11 +98,60 @@ def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "") -> 
       if (window.__tileset) {{
         return window.__tileset.tilesLoaded === true;
       }}
-      return viewer.scene.globe.tilesLoaded === true;
+      const surface = viewer.scene.globe._surface;
+      const hasRenderedTiles = surface && surface._tilesToRender && surface._tilesToRender.length > 0;
+      return viewer.scene.globe.tilesLoaded === true && hasRenderedTiles;
     }};
   </script>
 </body>
 </html>"""
+
+
+class _QuietHandler(http.server.BaseHTTPRequestHandler):
+    cesium_dir: str = "/opt/cesium"
+    renderer_html: bytes = b""
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        return
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.path == "/renderer.html":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(self.renderer_html)))
+            self.end_headers()
+            self.wfile.write(self.renderer_html)
+            return
+
+        if self.path.startswith("/cesium/"):
+            rel = self.path[len("/cesium/"):].split("?", 1)[0].lstrip("/")
+            full = os.path.normpath(os.path.join(self.cesium_dir, rel))
+            if not full.startswith(os.path.normpath(self.cesium_dir)) or not os.path.isfile(full):
+                self.send_error(404)
+                return
+            ctype = "application/octet-stream"
+            if full.endswith(".js"):
+                ctype = "application/javascript; charset=utf-8"
+            elif full.endswith(".css"):
+                ctype = "text/css; charset=utf-8"
+            elif full.endswith(".json"):
+                ctype = "application/json"
+            elif full.endswith(".wasm"):
+                ctype = "application/wasm"
+            elif full.endswith(".png"):
+                ctype = "image/png"
+            elif full.endswith(".svg"):
+                ctype = "image/svg+xml"
+            with open(full, "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        self.send_error(404)
 
 
 class PlaywrightCaptureRunner:
@@ -108,44 +168,60 @@ class PlaywrightCaptureRunner:
         poses: list[CameraPose],
         on_capture: Callable[[CaptureOutput], None] | None = None,
     ) -> list[CaptureOutput]:
-        html = _build_cesium_html(provider, self.settings.cesium_ion_token)
+        has_local_cesium = os.path.isfile("/opt/cesium/Cesium.js")
+        base_url = "/cesium/" if has_local_cesium else "https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/"
+        html = _build_cesium_html(provider, self.settings.cesium_ion_token, cesium_base_url=base_url)
         outputs: list[CaptureOutput] = []
 
-        with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=self.settings.playwright_headless,
-                args=[
-                    "--no-sandbox",
-                    "--disable-dev-shm-usage",
-                    "--enable-webgl",
-                    "--ignore-gpu-blocklist",
-                    "--use-gl=angle",
-                    "--use-angle=swiftshader-webgl",
-                ],
-            )
-            try:
-                page = browser.new_page(viewport={"width": self.width, "height": self.height})
-                page.set_content(html, wait_until="domcontentloaded")
-                page.wait_for_function("() => typeof window.__setPose === 'function'", timeout=self.load_timeout_ms)
+        handler_cls = type(
+            "RendererHandler",
+            (_QuietHandler,),
+            {"cesium_dir": "/opt/cesium", "renderer_html": html.encode("utf-8")},
+        )
+        server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler_cls)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
 
-                for pose in poses:
-                    page.evaluate(
-                        "([lat, lon, alt, h, p, r]) => window.__setPose(lat, lon, alt, h, p, r)",
-                        [pose.latitude, pose.longitude, pose.altitude, pose.heading, pose.pitch, pose.roll],
-                    )
-                    try:
-                        page.wait_for_function("() => window.__tilesReady()", timeout=self.load_timeout_ms)
-                    except Exception:
-                        # Fallback to stabilization delay if remote tile server is slow
-                        pass
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(
+                    headless=self.settings.playwright_headless,
+                    args=[
+                        "--no-sandbox",
+                        "--disable-dev-shm-usage",
+                        "--enable-webgl",
+                        "--enable-unsafe-swiftshader",
+                        "--ignore-gpu-blocklist",
+                        "--use-gl=angle",
+                        "--use-angle=swiftshader",
+                    ],
+                )
+                try:
+                    page = browser.new_page(viewport={"width": self.width, "height": self.height})
+                    page.goto(f"http://127.0.0.1:{port}/renderer.html", wait_until="domcontentloaded")
+                    page.wait_for_function("() => typeof window.__setPose === 'function'", timeout=self.load_timeout_ms)
 
-                    page.wait_for_timeout(self.stabilize_ms)
-                    img_bytes = page.screenshot(type="jpeg", quality=90)
-                    output = CaptureOutput(image_bytes=img_bytes, pose=pose)
-                    if on_capture is not None:
-                        on_capture(output)
-                    outputs.append(output)
-            finally:
-                browser.close()
+                    for pose in poses:
+                        page.evaluate(
+                            "([lat, lon, alt, h, p, r]) => window.__setPose(lat, lon, alt, h, p, r)",
+                            [pose.latitude, pose.longitude, pose.altitude, pose.heading, pose.pitch, pose.roll],
+                        )
+                        try:
+                            page.wait_for_function("() => window.__tilesReady()", timeout=self.load_timeout_ms)
+                        except Exception:
+                            pass
+
+                        page.wait_for_timeout(self.stabilize_ms)
+                        img_bytes = page.screenshot(type="jpeg", quality=90)
+                        output = CaptureOutput(image_bytes=img_bytes, pose=pose)
+                        if on_capture is not None:
+                            on_capture(output)
+                        outputs.append(output)
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
 
         return outputs

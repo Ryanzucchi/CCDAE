@@ -17,6 +17,9 @@ from app.rendering_engine.providers import ProviderConfig
 class CaptureOutput:
     image_bytes: bytes
     pose: CameraPose
+    image_date: str | None = None
+    pano_id: str | None = None
+    fov: float = 90.0
 
 
 def _build_cesium_html(provider: ProviderConfig, cesium_ion_token: str = "", cesium_base_url: str = "/cesium/") -> str:

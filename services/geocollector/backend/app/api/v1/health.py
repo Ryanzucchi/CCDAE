@@ -36,4 +36,9 @@ def health_check() -> dict:
         checks["minio"] = f"error: {exc}"
 
     overall = "ok" if all(v == "ok" for v in checks.values()) else "degraded"
-    return {"status": overall, "services": checks}
+    providers = {
+        "cesium_osm": "ok",
+        "google_street_view": "ok" if bool(settings.google_maps_api_key.strip()) else "missing_api_key",
+        "google_3d_tiles": "ok" if bool(settings.google_maps_api_key.strip()) else "missing_api_key",
+    }
+    return {"status": overall, "services": checks, "providers": providers}

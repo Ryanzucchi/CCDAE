@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Ia\Pages\AreaAnnotatorPage;
 use App\Filament\Ia\Pages\GeoCollectorPage;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -31,6 +32,7 @@ class IaPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Ia/Pages'), for: 'App\\Filament\\Ia\\Pages')
             ->pages([
                 GeoCollectorPage::class,
+                AreaAnnotatorPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Ia/Widgets'), for: 'App\\Filament\\Ia\\Widgets')
             ->middleware([

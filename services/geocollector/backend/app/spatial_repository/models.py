@@ -114,17 +114,21 @@ class Capture(Base):
     heading: Mapped[float] = mapped_column(Float, nullable=False)
     pitch: Mapped[float] = mapped_column(Float, nullable=False)
     roll: Mapped[float] = mapped_column(Float, default=0.0)
+    fov: Mapped[float] = mapped_column(Float, default=90.0)
     altitude: Mapped[float] = mapped_column(Float, nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     geom: Mapped[object] = mapped_column(Geometry(geometry_type="POINT", srid=4326), nullable=False)
     provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    pano_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    image_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
     bucket: Mapped[str] = mapped_column(String(128), nullable=False)
     storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
     format: Mapped[str] = mapped_column(String(16), default="jpg")
     size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="completed", index=True)
+    metadata_json: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -151,3 +155,26 @@ class CollectionEvent(Base):
     message: Mapped[str] = mapped_column(Text, nullable=False)
     payload: Mapped[dict] = mapped_column(JSONB, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CaptureAnnotation(Base):
+    __tablename__ = "capture_annotations"
+    __table_args__ = (
+        Index("ix_capture_annotations_capture_layer", "capture_id", "layer_z"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    capture_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("captures.id", ondelete="CASCADE"), nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    color: Mapped[str] = mapped_column(String(24), default="#38bdf8")
+    layer_z: Mapped[int] = mapped_column(Integer, default=1)
+    height_meters: Mapped[float] = mapped_column(Float, default=3.0)
+    base_elevation_meters: Mapped[float] = mapped_column(Float, default=0.0)
+    x_norm: Mapped[float] = mapped_column(Float, nullable=False)
+    y_norm: Mapped[float] = mapped_column(Float, nullable=False)
+    w_norm: Mapped[float] = mapped_column(Float, nullable=False)
+    h_norm: Mapped[float] = mapped_column(Float, nullable=False)
+    polygon_norm: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

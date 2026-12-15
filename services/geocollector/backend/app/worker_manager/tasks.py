@@ -6,6 +6,7 @@ from geoalchemy2.elements import WKTElement
 from sqlalchemy import select
 
 from app.capture_engine.playwright_runner import PlaywrightCaptureRunner
+from app.capture_engine.streetview_runner import StreetViewCaptureRunner
 from app.collection_manager.service import log_collection_event
 from app.core.config import get_settings
 from app.db.session import SessionLocal
@@ -142,12 +143,19 @@ def capture_point_task(self, collection_id: str, capture_point_id: str) -> dict:
         _touch_worker("captures", "online")
         return {"status": "already_completed", "point_id": capture_point_id}
 
-    runner = PlaywrightCaptureRunner(
-        width=int(cam_cfg.get("width", 1280)),
-        height=int(cam_cfg.get("height", 720)),
-        load_timeout_ms=int(cam_cfg.get("load_timeout_ms", 20000)),
-        stabilize_ms=int(cam_cfg.get("stabilize_ms", 1200)),
-    )
+    if provider_cfg.imagery_type == "street_view":
+        runner = StreetViewCaptureRunner(
+            width=int(cam_cfg.get("width", 640)),
+            height=int(cam_cfg.get("height", 640)),
+            fov=float(cam_cfg.get("fov", 90.0)),
+        )
+    else:
+        runner = PlaywrightCaptureRunner(
+            width=int(cam_cfg.get("width", 1280)),
+            height=int(cam_cfg.get("height", 720)),
+            load_timeout_ms=int(cam_cfg.get("load_timeout_ms", 20000)),
+            stabilize_ms=int(cam_cfg.get("stabilize_ms", 1200)),
+        )
     storage = MinIOStorage(settings)
     storage.ensure_buckets()
 
@@ -177,11 +185,14 @@ def capture_point_task(self, collection_id: str, capture_point_id: str) -> dict:
                     heading=out.pose.heading,
                     pitch=out.pose.pitch,
                     roll=out.pose.roll,
+                    fov=out.fov,
                     altitude=out.pose.altitude,
                     latitude=out.pose.latitude,
                     longitude=out.pose.longitude,
                     geom=WKTElement(f"POINT({out.pose.longitude} {out.pose.latitude})", srid=4326),
                     provider=provider_cfg.id,
+                    pano_id=out.pano_id,
+                    image_date=out.image_date,
                     bucket=stored.bucket,
                     storage_key=stored.key,
                     format="jpg",

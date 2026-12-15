@@ -13,6 +13,7 @@ class ProviderConfig:
     imagery_type: str
     tile_url: str | None = None
     attribution: str = ""
+    api_key: str | None = None
 
 
 class GeoProvider(ABC):
@@ -55,6 +56,27 @@ class Google3DTilesProvider(GeoProvider):
                 else None
             ),
             attribution="Google",
+            api_key=key or None,
+        )
+
+
+class GoogleStreetViewProvider(GeoProvider):
+    """Official Google Street View Static API adapter (requires GOOGLE_MAPS_API_KEY and ToS compliance)."""
+
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or get_settings()
+
+    def config(self) -> ProviderConfig:
+        key = self.settings.google_maps_api_key.strip()
+        return ProviderConfig(
+            id="google_street_view",
+            name="Google Street View (Nível de Rua + Data)",
+            requires_key=True,
+            configured=bool(key),
+            imagery_type="street_view",
+            tile_url="https://maps.googleapis.com/maps/api/streetview",
+            attribution="Google Street View",
+            api_key=key or None,
         )
 
 
@@ -62,6 +84,7 @@ def resolve_provider(provider_id: str, settings: Settings | None = None) -> Prov
     registry: dict[str, GeoProvider] = {
         "cesium_osm": CesiumOSMProvider(),
         "google_3d_tiles": Google3DTilesProvider(settings),
+        "google_street_view": GoogleStreetViewProvider(settings),
     }
     if provider_id not in registry:
         raise ValueError(f"Unknown geo provider: {provider_id}")

@@ -2,248 +2,386 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-    <div
-        x-data="geoCollectorApp()"
-        x-init="init()"
-        class="space-y-6"
-    >
-        <!-- Header & Health Badges -->
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex flex-wrap gap-2">
+    <style>
+        :root {
+            --ia-bg: #09090b;
+            --ia-surface: #18181b;
+            --ia-surface-2: #27272a;
+            --ia-border: rgba(255, 255, 255, 0.08);
+            --ia-border-strong: rgba(255, 255, 255, 0.14);
+            --ia-text: #f4f4f5;
+            --ia-muted: #a1a1aa;
+            --ia-accent: #8b5cf6;
+            --ia-accent-hover: #7c3aed;
+        }
+        .ia-wrap { display: flex; flex-direction: column; gap: 20px; color: var(--ia-text); font-family: inherit; }
+        .ia-header-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: var(--ia-surface); border: 1px solid var(--ia-border); border-radius: 14px; }
+        .ia-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .ia-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.01em; }
+        .ia-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+        .ia-pill-ok { background: rgba(16, 185, 129, 0.12); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.25); }
+        .ia-pill-ok .ia-dot { background: #10b981; }
+        .ia-pill-warn { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.25); }
+        .ia-pill-warn .ia-dot { background: #f59e0b; }
+        .ia-pill-err { background: rgba(244, 63, 94, 0.12); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.25); }
+        .ia-pill-err .ia-dot { background: #f43f5e; }
+
+        .ia-nav { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--ia-surface); border: 1px solid var(--ia-border); border-radius: 12px; align-self: flex-start; }
+        .ia-nav-btn { padding: 8px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; border: none; background: transparent; color: var(--ia-muted); cursor: pointer; transition: all .15s ease; }
+        .ia-nav-btn:hover { color: var(--ia-text); background: rgba(255, 255, 255, 0.04); }
+        .ia-nav-btn-active { background: var(--ia-accent) !important; color: #fff !important; box-shadow: 0 2px 10px rgba(139, 92, 246, 0.35); }
+
+        .ia-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+        .ia-kpi { background: var(--ia-surface); border: 1px solid var(--ia-border); border-radius: 14px; padding: 16px 18px; }
+        .ia-kpi-label { font-size: 12px; color: var(--ia-muted); font-weight: 500; }
+        .ia-kpi-val { font-size: 26px; font-weight: 700; color: var(--ia-text); margin-top: 6px; letter-spacing: -0.02em; }
+
+        .ia-card { background: var(--ia-surface); border: 1px solid var(--ia-border); border-radius: 14px; padding: 18px; }
+        .ia-card-title { font-size: 14px; font-weight: 600; color: var(--ia-text); margin: 0 0 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .ia-card-sub { font-size: 12px; color: var(--ia-muted); font-weight: 400; }
+
+        .ia-hero-2col { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+        .ia-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        @media (max-width: 1024px) { .ia-hero-2col, .ia-grid-2 { grid-template-columns: 1fr; } }
+
+        .ia-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+        .ia-photo-card { background: var(--ia-bg); border: 1px solid var(--ia-border); border-radius: 12px; overflow: hidden; transition: border-color .15s; }
+        .ia-photo-card:hover { border-color: var(--ia-border-strong); }
+        .ia-photo-card img { width: 100%; height: 155px; object-fit: cover; display: block; background: #000; }
+        .ia-photo-body { padding: 10px 12px; font-size: 12px; }
+
+        .ia-input { width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--ia-border-strong); background: var(--ia-bg); color: var(--ia-text); font-size: 13px; box-sizing: border-box; outline: none; }
+        .ia-input:focus { border-color: var(--ia-accent); box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2); }
+        .ia-label { display: block; font-size: 12px; color: var(--ia-muted); margin-bottom: 5px; font-weight: 500; }
+
+        .ia-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 9px; border: 1px solid transparent; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; transition: all .15s; }
+        .ia-btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 7px; }
+        .ia-btn-primary { background: var(--ia-accent); color: #fff; }
+        .ia-btn-primary:hover { background: var(--ia-accent-hover); }
+        .ia-btn-green { background: #10b981; color: #052e16; }
+        .ia-btn-amber { background: #f59e0b; color: #451a03; }
+        .ia-btn-sky { background: #0ea5e9; color: #082f49; }
+        .ia-btn-red { background: rgba(244, 63, 94, 0.15); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+        .ia-btn-ghost { background: var(--ia-surface-2); color: var(--ia-text); border-color: var(--ia-border-strong); }
+        .ia-btn-ghost:hover { background: #3f3f46; }
+
+        .ia-exec-row { padding: 12px 14px; border-radius: 10px; background: var(--ia-bg); border: 1px solid var(--ia-border); transition: border-color .15s; }
+        .ia-exec-row-active { border-color: var(--ia-accent); }
+        .ia-bar { height: 6px; border-radius: 999px; background: var(--ia-surface-2); overflow: hidden; margin-top: 8px; }
+        .ia-bar-fill { height: 100%; background: linear-gradient(90deg, #8b5cf6, #38bdf8); transition: width .35s ease; }
+
+        .ia-scroll { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+        .ia-log-item { padding: 8px 10px; border-radius: 8px; background: var(--ia-bg); border: 1px solid var(--ia-border); font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .ia-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--ia-muted); margin-top: 8px; }
+        .ia-toast { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(139, 92, 246, 0.35); color: #ddd6fe; font-size: 13px; }
+    </style>
+
+    <div x-data="geoCollectorApp()" x-init="init()" class="ia-wrap">
+        <!-- Top Status Bar -->
+        <div class="ia-header-bar">
+            <div class="ia-pills">
                 <template x-for="[svc, st] in Object.entries(health)" :key="svc">
-                    <span
-                        class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
-                        :class="st === 'ok' ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30' : 'bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30'"
-                        x-text="svc + ': ' + st"
-                    ></span>
+                    <span class="ia-pill" :class="st === 'ok' ? 'ia-pill-ok' : 'ia-pill-err'">
+                        <span class="ia-dot"></span>
+                        <span x-text="svc.toUpperCase()"></span>
+                    </span>
                 </template>
+                <span class="ia-pill" :class="providers.google_street_view === 'ok' ? 'ia-pill-ok' : 'ia-pill-warn'">
+                    <span class="ia-dot"></span>
+                    <span x-text="providers.google_street_view === 'ok' ? 'Google Street View: Ativo' : 'Street View: definir GOOGLE_MAPS_API_KEY'"></span>
+                </span>
             </div>
-            <div class="flex gap-2">
-                <a href="/ia/geocollector-api/docs" target="_blank" class="rounded-lg border border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-300 hover:bg-gray-800">
-                    OpenAPI Docs
-                </a>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="/ia/anotacao-areas" class="ia-btn ia-btn-primary">Anotação de Áreas & Alturas</a>
+                <a href="http://localhost:8300/api/v1/docs" target="_blank" class="ia-btn ia-btn-ghost">API OpenAPI</a>
             </div>
         </div>
 
-        <!-- Feedback Banner -->
+        <!-- Compact KPI Strip -->
+        <div class="ia-kpis">
+            <div class="ia-kpi"><div class="ia-kpi-label">Rotas Cadastradas</div><div class="ia-kpi-val" x-text="routes.length"></div></div>
+            <div class="ia-kpi"><div class="ia-kpi-label">Coleções</div><div class="ia-kpi-val" x-text="collections.length"></div></div>
+            <div class="ia-kpi"><div class="ia-kpi-label">Fotos Capturadas</div><div class="ia-kpi-val" x-text="collections.reduce((a, b) => a + b.completed_captures, 0)"></div></div>
+            <div class="ia-kpi"><div class="ia-kpi-label">Workers Online</div><div class="ia-kpi-val" x-text="workers.length"></div></div>
+        </div>
+
+        <!-- Feedback Toast -->
         <template x-if="feedback">
-            <div class="flex items-center justify-between rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-sm text-sky-200">
+            <div class="ia-toast">
                 <span x-text="feedback"></span>
-                <button @click="feedback = ''" class="text-sky-300 hover:text-white">✕</button>
+                <button @click="feedback = ''" style="background:none;border:none;color:#ddd6fe;cursor:pointer;">✕</button>
             </div>
         </template>
 
-        <!-- Navigation Tabs -->
-        <div class="flex flex-wrap gap-2 border-b border-gray-800 pb-3">
+        <!-- Segmented Tab Navigation -->
+        <div class="ia-nav">
             <template x-for="t in [
-                { id: 'dashboard', label: 'Dashboard' },
+                { id: 'monitoring', label: 'Monitoramento & Rota ao Vivo' },
+                { id: 'gallery', label: 'Galeria (8 Perspectivas)' },
                 { id: 'routes', label: 'Rotas & Mapa (Cáceres)' },
-                { id: 'collections', label: 'Coleções' },
-                { id: 'monitoring', label: 'Monitoramento ao Vivo' },
-                { id: 'gallery', label: 'Galeria (8 Perspectivas)' }
+                { id: 'collections', label: 'Nova Coleção' }
             ]" :key="t.id">
-                <button
-                    @click="switchTab(t.id)"
-                    class="rounded-lg px-4 py-2 text-sm font-semibold transition"
-                    :class="tab === t.id ? 'bg-violet-600 text-white' : 'bg-gray-800/80 text-gray-300 hover:bg-gray-700'"
-                    x-text="t.label"
-                ></button>
+                <button @click="switchTab(t.id)" class="ia-nav-btn" :class="tab === t.id ? 'ia-nav-btn-active' : ''" x-text="t.label"></button>
             </template>
         </div>
 
-        <!-- TAB: DASHBOARD -->
-        <div x-show="tab === 'dashboard'" class="space-y-4">
-            <div class="grid grid-cols-2 gap-4 md:grid-cols-5">
-                <x-filament::section><div class="text-xs text-gray-400">Rotas</div><div class="mt-1 text-2xl font-bold" x-text="routes.length"></div></x-filament::section>
-                <x-filament::section><div class="text-xs text-gray-400">Coleções</div><div class="mt-1 text-2xl font-bold" x-text="collections.length"></div></x-filament::section>
-                <x-filament::section><div class="text-xs text-gray-400">Capturas</div><div class="mt-1 text-2xl font-bold" x-text="collections.reduce((a, b) => a + b.completed_captures, 0)"></div></x-filament::section>
-                <x-filament::section><div class="text-xs text-gray-400">Falhas</div><div class="mt-1 text-2xl font-bold" x-text="collections.reduce((a, b) => a + b.failed_captures, 0)"></div></x-filament::section>
-                <x-filament::section><div class="text-xs text-gray-400">Workers Ativos</div><div class="mt-1 text-2xl font-bold" x-text="workers.length"></div></x-filament::section>
-            </div>
-            <x-filament::section heading="Workers Registrados">
-                <template x-if="workers.length === 0">
-                    <p class="text-sm text-gray-400">Nenhum worker registrado ainda.</p>
-                </template>
-                <div class="divide-y divide-gray-800">
-                    <template x-for="w in workers" :key="w.id">
-                        <div class="py-2 text-sm">
-                            <strong x-text="w.hostname"></strong> • fila: <span x-text="w.queue"></span> • status: <span class="text-emerald-400" x-text="w.status"></span>
-                        </div>
-                    </template>
-                </div>
-            </x-filament::section>
-        </div>
-
-        <!-- TAB: ROUTES -->
-        <div x-show="tab === 'routes'" class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div class="lg:col-span-7">
-                <x-filament::section heading="Mapa Satélite Interativo — Cáceres (clique para marcar coordenadas)">
-                    <div id="geocollector-leaflet-map" style="height: 460px; width: 100%; border-radius: 0.5rem; z-index: 1;"></div>
-                </x-filament::section>
-            </div>
-            <div class="space-y-4 lg:col-span-5">
-                <x-filament::section heading="Explorar Cáceres (MT) — Grade Automática">
-                    <p class="mb-3 text-xs text-gray-400">Gera malha cobrindo toda a área urbana de Cáceres (-16.095, -57.705 até -16.045, -57.650).</p>
-                    <div class="flex gap-2">
-                        <button @click="createCaceresGridRoute(1000)" class="rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-500">Grade 1km (~36 pts)</button>
-                        <button @click="createCaceresGridRoute(500)" class="rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-500">Grade 500m (~132 pts)</button>
+        <!-- TAB: MONITORING & LIVE ROUTE -->
+        <div x-show="tab === 'monitoring'" class="ia-wrap">
+            <!-- Hero: Live Route Map + Live Bot Camera -->
+            <div class="ia-hero-2col">
+                <div class="ia-card">
+                    <div class="ia-card-title">
+                        <span>Demarcação da Rota ao Vivo</span>
+                        <span class="ia-card-sub" x-text="activeCollectionObj() ? activeCollectionObj().name : 'Selecione uma coleção'"></span>
                     </div>
-                </x-filament::section>
-
-                <x-filament::section heading="Cadastro Manual / Pontos Marcados">
-                    <input type="text" x-model="routeName" placeholder="Nome da rota" class="mb-2 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" />
-                    <textarea rows="4" x-model="coordsText" class="mb-2 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 font-mono text-xs text-white"></textarea>
-                    <div class="flex gap-2">
-                        <button @click="createManualRoute()" class="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500">Salvar Rota</button>
-                        <button @click="coordsText = ''" class="rounded-lg border border-gray-700 px-3 py-2 text-xs text-gray-300">Limpar Pontos</button>
-                    </div>
-                </x-filament::section>
-
-                <x-filament::section heading="Importar GeoJSON / KML / KMZ / CSV">
-                    <input type="text" x-model="importName" placeholder="Nome da rota importada" class="mb-2 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" />
-                    <input type="file" @change="importFile = $event.target.files[0]" accept=".geojson,.json,.kml,.kmz,.csv" class="mb-2 block w-full text-xs text-gray-300" />
-                    <button @click="uploadRouteFile()" class="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500">Importar Arquivo</button>
-                </x-filament::section>
-            </div>
-        </div>
-
-        <!-- TAB: COLLECTIONS -->
-        <div x-show="tab === 'collections'">
-            <x-filament::section heading="Criar Coleção de Capturas">
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-xs text-gray-400">Nome da Coleção</label>
-                            <input type="text" x-model="colName" placeholder="Ex: Cáceres Centro 360" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" />
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-400">Rota</label>
-                            <select x-model="colRouteId" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white">
-                                <template x-for="r in routes" :key="r.id">
-                                    <option :value="r.id" x-text="r.name + ' (' + r.points_count + ' pts)'"></option>
-                                </template>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-400">Provedor 3D / Satélite</label>
-                            <select x-model="colProvider" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white">
-                                <option value="cesium_osm">CesiumJS + Esri World Imagery (Satélite Autorizado)</option>
-                                <option value="google_3d_tiles">Google Photorealistic 3D Tiles (Opcional / Chave)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-400">Modo de Câmera</label>
-                            <select x-model="colMode" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white">
-                                <option value="fixed">Fixed Position (8 perspectivas)</option>
-                                <option value="orbit">Orbit (ao redor do alvo)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label class="block text-xs text-gray-400">Altitude (m)</label><input type="number" x-model.number="altitude" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" /></div>
-                            <div><label class="block text-xs text-gray-400">Distância Orbit (m)</label><input type="number" x-model.number="distance" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" /></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label class="block text-xs text-gray-400">Largura (px)</label><input type="number" x-model.number="width" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" /></div>
-                            <div><label class="block text-xs text-gray-400">Altura (px)</label><input type="number" x-model.number="height" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" /></div>
-                        </div>
-                        <div><label class="block text-xs text-gray-400">Estabilização (ms)</label><input type="number" x-model.number="stabilizeMs" class="mt-1 w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-white" /></div>
-                        <div class="rounded-lg bg-gray-900 p-3 text-xs text-gray-300">
-                            Estimativa: <strong x-text="estimatedImages() + ' imagens'"></strong> (~<span x-text="estimatedMb()"></span> MB)
-                        </div>
+                    <div id="geocollector-live-map" style="height: 360px; width: 100%; border-radius: 10px; z-index: 1; background: #09090b;"></div>
+                    <div class="ia-legend">
+                        <span><span class="ia-dot" style="background:#10b981;margin-right:4px;"></span>Concluído</span>
+                        <span><span class="ia-dot" style="background:#f59e0b;margin-right:4px;"></span>Bot Capturando Agora</span>
+                        <span><span class="ia-dot" style="background:#71717a;margin-right:4px;"></span>Na Fila</span>
+                        <span><span class="ia-dot" style="background:#f43f5e;margin-right:4px;"></span>Falha</span>
+                        <span><span class="ia-dot" style="background:#38bdf8;margin-right:4px;"></span>Direção da Câmera (Heading)</span>
                     </div>
                 </div>
-                <button @click="createCollection()" class="mt-4 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500">Criar Coleção</button>
-            </x-filament::section>
-        </div>
 
-        <!-- TAB: MONITORING -->
-        <div x-show="tab === 'monitoring'" class="space-y-4">
-            <x-filament::section heading="Execuções (atualização ao vivo)">
-                <div class="divide-y divide-gray-800">
-                    <template x-for="c in collections" :key="c.id">
-                        <div class="flex flex-wrap items-center justify-between gap-2 py-3">
-                            <div @click="selectCollection(c.id)" class="cursor-pointer text-sm">
-                                <strong x-text="c.name" :class="selectedCollection === c.id ? 'text-violet-400' : ''"></strong>
-                                — <span class="text-sky-400" x-text="c.status"></span>
-                                (<span x-text="c.completed_captures + '/' + c.total_expected_captures"></span> • <span x-text="c.progress_pct + '%'"></span>)
-                            </div>
-                            <div class="flex gap-2">
-                                <button @click="actionCollection(c.id, 'start')" class="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white">Iniciar</button>
-                                <button @click="actionCollection(c.id, 'pause')" class="rounded bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white">Pausar</button>
-                                <button @click="actionCollection(c.id, 'resume')" class="rounded bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white">Retomar</button>
-                                <button @click="actionCollection(c.id, 'cancel')" class="rounded bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white">Cancelar</button>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-            </x-filament::section>
-
-            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <x-filament::section heading="Visão ao Vivo do Bot (Última Foto)">
+                <div class="ia-card">
+                    <div class="ia-card-title">
+                        <span>Câmera ao Vivo do Bot (Última Foto)</span>
+                        <span class="ia-card-sub" x-show="latestCapture" x-text="latestCapture ? (latestCapture.angle_name + ' • ' + latestCapture.heading + '°') : ''"></span>
+                    </div>
                     <template x-if="latestCapture">
                         <div>
-                            <img :src="'/ia/geocollector-api/captures/' + latestCapture.id + '/image'" :alt="latestCapture.angle_name" class="w-full rounded-lg border border-sky-500/40" />
-                            <div class="mt-2 text-xs">
-                                <strong x-text="latestCapture.angle_name"></strong> (<span x-text="latestCapture.heading + '° / ' + latestCapture.pitch + '°'"></span>)
-                                <div class="text-gray-400" x-text="'Coord: ' + latestCapture.latitude.toFixed(6) + ', ' + latestCapture.longitude.toFixed(6)"></div>
+                            <img :src="'/ia/geocollector-api/captures/' + latestCapture.id + '/image'" :alt="latestCapture.angle_name" style="width:100%;height:260px;object-fit:cover;border-radius:10px;border:1px solid var(--ia-border-strong);" />
+                            <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;">
+                                <div>
+                                    <div><strong x-text="latestCapture.angle_name.toUpperCase()"></strong> • Heading <span x-text="latestCapture.heading + '°'"></span> • Pitch <span x-text="latestCapture.pitch + '°'"></span> • FOV <span x-text="(latestCapture.fov || 90) + '°'"></span></div>
+                                    <div style="color:var(--ia-muted);margin-top:2px;" x-text="'Lat: ' + latestCapture.latitude.toFixed(6) + ' | Lon: ' + latestCapture.longitude.toFixed(6)"></div>
+                                    <div style="color:#34d399;margin-top:2px;" x-show="latestCapture.image_date" x-text="'Data original da imagem: ' + latestCapture.image_date"></div>
+                                </div>
+                                <a :href="'/ia/anotacao-areas?capture=' + latestCapture.id" class="ia-btn ia-btn-primary ia-btn-sm">Marcar Áreas</a>
                             </div>
                         </div>
                     </template>
                     <template x-if="!latestCapture">
-                        <p class="text-xs text-gray-400">Aguardando a primeira foto ser capturada...</p>
+                        <div style="height:260px;display:grid;place-items:center;border-radius:10px;background:var(--ia-bg);border:1px dashed var(--ia-border-strong);color:var(--ia-muted);font-size:13px;">
+                            Aguardando a primeira foto desta coleção...
+                        </div>
                     </template>
-                </x-filament::section>
+                </div>
+            </div>
 
-                <x-filament::section heading="Pontos da Coleção">
-                    <div class="max-h-80 overflow-y-auto divide-y divide-gray-800 text-xs">
+            <!-- Executions List -->
+            <div class="ia-card">
+                <div class="ia-card-title">
+                    <span>Coleções & Controles de Execução</span>
+                    <span class="ia-card-sub">Clique em uma coleção para acompanhar no mapa e câmera acima</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    <template x-for="c in collections" :key="c.id">
+                        <div class="ia-exec-row" :class="selectedCollection === c.id ? 'ia-exec-row-active' : ''">
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                                <div @click="selectCollection(c.id)" style="cursor:pointer;font-size:13px;">
+                                    <strong x-text="c.name"></strong>
+                                    <span style="margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--ia-surface-2);color:#38bdf8;" x-text="c.status"></span>
+                                    <span style="margin-left:8px;color:var(--ia-muted);" x-text="c.completed_captures + '/' + c.total_expected_captures + ' fotos (' + c.progress_pct + '%)'"></span>
+                                    <span style="margin-left:8px;font-size:11px;color:#71717a;" x-text="c.provider"></span>
+                                </div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <button @click="actionCollection(c.id, 'start')" class="ia-btn ia-btn-sm ia-btn-green">Iniciar</button>
+                                    <button @click="actionCollection(c.id, 'pause')" class="ia-btn ia-btn-sm ia-btn-amber">Pausar</button>
+                                    <button @click="actionCollection(c.id, 'resume')" class="ia-btn ia-btn-sm ia-btn-sky">Retomar</button>
+                                    <button @click="actionCollection(c.id, 'cancel')" class="ia-btn ia-btn-sm ia-btn-red">Cancelar</button>
+                                </div>
+                            </div>
+                            <div class="ia-bar"><div class="ia-bar-fill" :style="'width:' + c.progress_pct + '%'"></div></div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Points & Logs -->
+            <div class="ia-grid-2">
+                <div class="ia-card">
+                    <div class="ia-card-title"><span>Pontos da Rota</span><span class="ia-card-sub" x-text="progressPoints.length + ' pontos'"></span></div>
+                    <div class="ia-scroll">
                         <template x-for="pt in progressPoints" :key="pt.id">
-                            <div class="py-1.5">
-                                #<span x-text="pt.order"></span> (<span x-text="pt.latitude.toFixed(5) + ', ' + pt.longitude.toFixed(5)"></span>) — <strong x-text="pt.status"></strong>
+                            <div class="ia-log-item">
+                                <div>
+                                    <strong>#<span x-text="pt.order"></span></strong>
+                                    <span style="color:var(--ia-muted);margin-left:6px;font-family:monospace;" x-text="pt.latitude.toFixed(5) + ', ' + pt.longitude.toFixed(5)"></span>
+                                    <div style="color:#fb7185;font-size:11px;margin-top:2px;" x-show="pt.last_error" x-text="pt.last_error"></div>
+                                </div>
+                                <span class="ia-pill" :class="pt.status === 'completed' ? 'ia-pill-ok' : (pt.status === 'failed' ? 'ia-pill-err' : 'ia-pill-warn')" x-text="pt.status"></span>
                             </div>
                         </template>
                     </div>
-                </x-filament::section>
+                </div>
 
-                <x-filament::section heading="Logs de Execução">
-                    <div class="max-h-80 overflow-y-auto divide-y divide-gray-800 text-xs">
+                <div class="ia-card">
+                    <div class="ia-card-title"><span>Eventos & Logs em Tempo Real</span></div>
+                    <div class="ia-scroll">
                         <template x-for="ev in progressEvents" :key="ev.id">
-                            <div class="py-1.5">
-                                <span class="text-sky-400" x-text="'[' + ev.event_type + ']'"></span> <span x-text="ev.message"></span>
+                            <div class="ia-log-item" style="justify-content:flex-start;">
+                                <span style="color:#a78bfa;font-weight:600;white-space:nowrap;" x-text="ev.event_type"></span>
+                                <span style="color:var(--ia-muted);" x-text="ev.message"></span>
                             </div>
                         </template>
                     </div>
-                </x-filament::section>
+                </div>
             </div>
         </div>
 
         <!-- TAB: GALLERY -->
-        <div x-show="tab === 'gallery'" class="space-y-4">
-            <x-filament::section>
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h3 class="text-base font-semibold" x-text="'Galeria de Perspectivas (' + captures.length + ' imagens)'"></h3>
-                    <select x-model="selectedCollection" @change="fetchDetails()" class="rounded-lg border border-gray-700 bg-gray-900 px-3 py-1.5 text-sm text-white">
-                        <template x-for="c in collections" :key="c.id">
-                            <option :value="c.id" x-text="c.name + ' (' + c.completed_captures + ')'"></option>
-                        </template>
-                    </select>
-                </div>
+        <div x-show="tab === 'gallery'" class="ia-card">
+            <div class="ia-card-title">
+                <span x-text="'Galeria de Perspectivas (' + captures.length + ' fotos)'"></span>
+                <select x-model="selectedCollection" @change="fetchDetails()" class="ia-input" style="max-width:340px;">
+                    <template x-for="c in collections" :key="c.id">
+                        <option :value="c.id" x-text="c.name + ' (' + c.completed_captures + ')'"></option>
+                    </template>
+                </select>
+            </div>
 
-                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
-                    <template x-for="cap in captures" :key="cap.id">
-                        <div class="rounded-lg border border-gray-800 bg-gray-900 p-2">
-                            <img :src="'/ia/geocollector-api/captures/' + cap.id + '/image'" :alt="cap.angle_name" class="w-full rounded" />
-                            <div class="mt-2 text-xs">
-                                <strong x-text="cap.angle_name"></strong> (<span x-text="cap.heading + '° / ' + cap.pitch + '°'"></span>)
-                                <div class="text-gray-400" x-text="cap.latitude.toFixed(5) + ', ' + cap.longitude.toFixed(5)"></div>
-                                <div class="text-gray-500" x-text="(cap.size_bytes / 1024).toFixed(1) + ' KB'"></div>
-                                <a :href="'/ia/geocollector-api/captures/' + cap.id + '/image'" target="_blank" class="mt-1 inline-block text-sky-400 hover:underline">Download JPEG</a>
+            <template x-if="compareIds.length >= 2">
+                <div style="margin-bottom:16px;padding:14px;border-radius:12px;background:var(--ia-bg);border:1px solid var(--ia-accent);">
+                    <div style="font-size:12px;font-weight:600;color:#c4b5fd;margin-bottom:10px;">Comparação lado a lado</div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+                        <template x-for="cap in captures.filter(x => compareIds.includes(x.id))" :key="'cmp-' + cap.id">
+                            <div>
+                                <img :src="'/ia/geocollector-api/captures/' + cap.id + '/image'" :alt="cap.angle_name" style="width:100%;border-radius:8px;" />
+                                <div style="font-size:12px;margin-top:4px;"><strong x-text="cap.angle_name"></strong> (<span x-text="cap.heading + '°'"></span>)</div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
+
+            <div class="ia-gallery">
+                <template x-for="cap in captures" :key="cap.id">
+                    <div class="ia-photo-card">
+                        <img :src="'/ia/geocollector-api/captures/' + cap.id + '/image'" :alt="cap.angle_name" />
+                        <div class="ia-photo-body">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <strong x-text="cap.angle_name.toUpperCase()"></strong>
+                                <span style="color:var(--ia-muted);font-size:11px;" x-text="cap.heading + '° / ' + cap.pitch + '°'"></span>
+                            </div>
+                            <div style="color:var(--ia-muted);font-family:monospace;font-size:11px;margin-top:3px;" x-text="cap.latitude.toFixed(6) + ', ' + cap.longitude.toFixed(6)"></div>
+                            <div style="color:#34d399;font-size:11px;margin-top:2px;" x-show="cap.image_date" x-text="'Data: ' + cap.image_date"></div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+                                <a :href="'/ia/anotacao-areas?capture=' + cap.id" class="ia-btn ia-btn-sm ia-btn-primary">Marcar Áreas</a>
+                                <a :href="'/ia/geocollector-api/captures/' + cap.id + '/image'" target="_blank" class="ia-btn ia-btn-sm ia-btn-ghost">JPEG</a>
+                                <button @click="toggleCompare(cap.id)" class="ia-btn ia-btn-sm ia-btn-ghost" x-text="compareIds.includes(cap.id) ? 'Remover' : 'Comparar'"></button>
                             </div>
                         </div>
-                    </template>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- TAB: ROUTES -->
+        <div x-show="tab === 'routes'" class="ia-hero-2col">
+            <div class="ia-card">
+                <div class="ia-card-title">
+                    <span>Mapa Interativo — Cáceres (MT)</span>
+                    <span class="ia-card-sub">Clique no mapa para marcar a sequência da rota</span>
                 </div>
-            </x-filament::section>
+                <div id="geocollector-leaflet-map" style="height: 500px; width: 100%; border-radius: 10px; z-index: 1;"></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:14px;">
+                <div class="ia-card">
+                    <div class="ia-card-title"><span>Explorar Cáceres (MT) — Grade Automática</span></div>
+                    <p style="font-size:12px;color:var(--ia-muted);margin:0 0 12px 0;">Gera uma malha cobrindo toda a área urbana de Cáceres (-16.095, -57.705 até -16.045, -57.650).</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button @click="createCaceresGridRoute(1000)" class="ia-btn ia-btn-primary">Grade 1km (~36 pts)</button>
+                        <button @click="createCaceresGridRoute(500)" class="ia-btn ia-btn-ghost">Grade 500m (~132 pts)</button>
+                    </div>
+                </div>
+
+                <div class="ia-card">
+                    <div class="ia-card-title"><span>Cadastro Manual / Pontos Marcados</span></div>
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        <input type="text" x-model="routeName" placeholder="Nome da rota" class="ia-input" />
+                        <textarea rows="4" x-model="coordsText" @input="renderDrawMapPoints()" class="ia-input" style="font-family:monospace;"></textarea>
+                        <div style="display:flex;gap:8px;">
+                            <button @click="createManualRoute()" class="ia-btn ia-btn-primary">Salvar Rota</button>
+                            <button @click="coordsText = ''; renderDrawMapPoints()" class="ia-btn ia-btn-ghost">Limpar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ia-card">
+                    <div class="ia-card-title"><span>Importar GeoJSON / KML / KMZ / CSV</span></div>
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        <input type="text" x-model="importName" placeholder="Nome da rota importada" class="ia-input" />
+                        <input type="file" @change="importFile = $event.target.files[0]" accept=".geojson,.json,.kml,.kmz,.csv" style="font-size:12px;color:var(--ia-muted);" />
+                        <button @click="uploadRouteFile()" class="ia-btn ia-btn-ghost" style="align-self:flex-start;">Importar Arquivo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: COLLECTIONS -->
+        <div x-show="tab === 'collections'" class="ia-card">
+            <div class="ia-card-title"><span>Configurar Nova Coleção</span></div>
+            <div class="ia-grid-2">
+                <div style="display:flex;flex-direction:column;gap:12px;">
+                    <div>
+                        <label class="ia-label">Nome da Coleção</label>
+                        <input type="text" x-model="colName" placeholder="Ex: Cáceres Ruas Centro 360" class="ia-input" />
+                    </div>
+                    <div>
+                        <label class="ia-label">Rota Base</label>
+                        <select x-model="colRouteId" class="ia-input">
+                            <template x-for="r in routes" :key="r.id">
+                                <option :value="r.id" x-text="r.name + ' (' + r.points_count + ' pts)'"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="ia-label">Provedor de Captura</label>
+                        <select x-model="colProvider" class="ia-input">
+                            <option value="google_street_view">Google Street View (Nível de Rua + Data da Foto)</option>
+                            <option value="google_3d_tiles">Google Photorealistic 3D Tiles (Chave Google)</option>
+                            <option value="cesium_osm">CesiumJS + Esri World Imagery (Satélite Aberto)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="ia-label">Modo de Câmera</label>
+                        <select x-model="colMode" class="ia-input">
+                            <option value="fixed">Fixed Position (8 perspectivas por ponto)</option>
+                            <option value="orbit">Orbit (ao redor do imóvel)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:12px;">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div><label class="ia-label">Altitude (m)</label><input type="number" x-model.number="altitude" class="ia-input" /></div>
+                        <div><label class="ia-label">Distância Orbit (m)</label><input type="number" x-model.number="distance" class="ia-input" /></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div><label class="ia-label">Largura (px)</label><input type="number" x-model.number="width" class="ia-input" /></div>
+                        <div><label class="ia-label">Altura (px)</label><input type="number" x-model.number="height" class="ia-input" /></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                        <div><label class="ia-label">Pitch (°)</label><input type="number" x-model.number="pitch" class="ia-input" /></div>
+                        <div><label class="ia-label">Roll (°)</label><input type="number" x-model.number="roll" class="ia-input" /></div>
+                        <div><label class="ia-label">FOV (°)</label><input type="number" x-model.number="fov" class="ia-input" /></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                        <div><label class="ia-label">Timeout (ms)</label><input type="number" x-model.number="loadTimeoutMs" class="ia-input" /></div>
+                        <div><label class="ia-label">Estabiliz. (ms)</label><input type="number" x-model.number="stabilizeMs" class="ia-input" /></div>
+                        <div><label class="ia-label">Tentativas</label><input type="number" x-model.number="maxRetries" class="ia-input" /></div>
+                    </div>
+                    <div style="padding:10px 12px;border-radius:9px;background:var(--ia-bg);border:1px solid var(--ia-border);font-size:12px;color:var(--ia-muted);">
+                        Estimativa: <strong style="color:var(--ia-text);" x-text="estimatedImages() + ' imagens'"></strong> (~<span x-text="estimatedMb()"></span> MB no MinIO)
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top:16px;">
+                <button @click="createCollection()" class="ia-btn ia-btn-primary">Criar Coleção</button>
+            </div>
         </div>
     </div>
 
@@ -251,17 +389,22 @@
         function geoCollectorApp() {
             const API = '/ia/geocollector-api';
             const CSRF = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            let map = null;
-            let markersLayer = null;
+            let drawMap = null;
+            let drawLayer = null;
+            let liveMap = null;
+            let liveLayer = null;
+            let fittedCollectionId = '';
 
             return {
                 tab: 'monitoring',
                 health: {},
+                providers: {},
                 routes: [],
                 collections: [],
                 workers: [],
                 selectedCollection: '',
                 captures: [],
+                compareIds: [],
                 progressPoints: [],
                 progressEvents: [],
                 latestCapture: null,
@@ -272,54 +415,121 @@
                 importFile: null,
                 colName: '',
                 colRouteId: '',
-                colProvider: 'cesium_osm',
+                colProvider: 'google_street_view',
                 colMode: 'fixed',
                 altitude: 250,
                 distance: 80,
-                width: 1280,
-                height: 720,
+                width: 640,
+                height: 640,
+                pitch: 5,
+                roll: 0,
+                loadTimeoutMs: 20000,
                 stabilizeMs: 1500,
+                maxRetries: 3,
+                fov: 90,
 
                 async init() {
+                    setTimeout(() => this.initLiveMap(), 120);
                     await this.loadAll();
                     setInterval(() => this.loadAll(), 4000);
                     setInterval(() => { if (this.selectedCollection) this.fetchDetails(); }, 2000);
                 },
 
+                activeCollectionObj() {
+                    return this.collections.find(c => c.id === this.selectedCollection) || null;
+                },
+
                 switchTab(id) {
                     this.tab = id;
                     if (id === 'routes') {
-                        setTimeout(() => this.initMap(), 100);
+                        setTimeout(() => { this.initDrawMap(); drawMap?.invalidateSize(); }, 100);
+                    }
+                    if (id === 'monitoring') {
+                        setTimeout(() => { this.initLiveMap(); liveMap?.invalidateSize(); this.renderLiveRoute(); }, 100);
                     }
                 },
 
-                initMap() {
-                    if (map || !window.L) return;
-                    map = L.map('geocollector-leaflet-map').setView([-16.0715, -57.6789], 14);
+                initLiveMap() {
+                    if (liveMap || !window.L || !document.getElementById('geocollector-live-map')) return;
+                    liveMap = L.map('geocollector-live-map').setView([-16.0715, -57.6789], 14);
                     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                        maxZoom: 19,
+                        maxZoom: 17,
                         attribution: 'Esri World Imagery',
-                    }).addTo(map);
-                    markersLayer = L.layerGroup().addTo(map);
-                    this.renderMapPoints();
+                    }).addTo(liveMap);
+                    liveLayer = L.layerGroup().addTo(liveMap);
+                    this.renderLiveRoute();
+                },
 
-                    map.on('click', (e) => {
+                renderLiveRoute() {
+                    if (!liveLayer || !window.L) return;
+                    liveLayer.clearLayers();
+                    if (!this.progressPoints.length) return;
+
+                    const latlngs = this.progressPoints.map(p => [p.latitude, p.longitude]);
+                    L.polyline(latlngs, { color: '#8b5cf6', weight: 3, opacity: 0.85, dashArray: '6 6' }).addTo(liveLayer);
+
+                    const completedPts = this.progressPoints.filter(p => p.status === 'completed').map(p => [p.latitude, p.longitude]);
+                    if (completedPts.length >= 2) {
+                        L.polyline(completedPts, { color: '#10b981', weight: 4, opacity: 0.95 }).addTo(liveLayer);
+                    }
+
+                    this.progressPoints.forEach(pt => {
+                        const color = pt.status === 'completed' ? '#10b981'
+                            : pt.status === 'running' ? '#f59e0b'
+                            : pt.status === 'failed' ? '#f43f5e' : '#71717a';
+                        L.circleMarker([pt.latitude, pt.longitude], {
+                            radius: pt.status === 'running' ? 9 : 6,
+                            color: '#fff',
+                            weight: 1.5,
+                            fillColor: color,
+                            fillOpacity: 0.95,
+                        }).bindTooltip(`#${pt.order} • ${pt.status}`).addTo(liveLayer);
+                    });
+
+                    // Show heading ray for latest capture
+                    if (this.latestCapture) {
+                        const rad = (this.latestCapture.heading * Math.PI) / 180;
+                        const dLat = Math.cos(rad) * 0.0012;
+                        const dLon = Math.sin(rad) * 0.0012;
+                        L.polyline([
+                            [this.latestCapture.latitude, this.latestCapture.longitude],
+                            [this.latestCapture.latitude + dLat, this.latestCapture.longitude + dLon],
+                        ], { color: '#38bdf8', weight: 4 }).addTo(liveLayer);
+                    }
+
+                    if (fittedCollectionId !== this.selectedCollection && latlngs.length) {
+                        fittedCollectionId = this.selectedCollection;
+                        liveMap.fitBounds(L.latLngBounds(latlngs).pad(0.25));
+                    }
+                },
+
+                initDrawMap() {
+                    if (drawMap || !window.L || !document.getElementById('geocollector-leaflet-map')) return;
+                    drawMap = L.map('geocollector-leaflet-map').setView([-16.0715, -57.6789], 14);
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        maxZoom: 17,
+                        attribution: 'Esri World Imagery',
+                    }).addTo(drawMap);
+                    drawLayer = L.layerGroup().addTo(drawMap);
+                    this.renderDrawMapPoints();
+
+                    drawMap.on('click', (e) => {
                         const lat = e.latlng.lat.toFixed(6);
                         const lng = e.latlng.lng.toFixed(6);
                         this.coordsText = this.coordsText.trim() ? `${this.coordsText.trim()}\n${lat},${lng}` : `${lat},${lng}`;
-                        this.renderMapPoints();
+                        this.renderDrawMapPoints();
                     });
                 },
 
-                renderMapPoints() {
-                    if (!markersLayer || !window.L) return;
-                    markersLayer.clearLayers();
+                renderDrawMapPoints() {
+                    if (!drawLayer || !window.L) return;
+                    drawLayer.clearLayers();
                     const pts = this.coordsText.split('\n').map(l => l.trim().split(',').map(Number)).filter(p => p.length === 2 && !isNaN(p[0]) && !isNaN(p[1]));
                     pts.forEach(([lat, lon], idx) => {
-                        L.circleMarker([lat, lon], { radius: 6, color: '#38bdf8', fillOpacity: 0.9 }).bindTooltip(`#${idx + 1}`).addTo(markersLayer);
+                        L.circleMarker([lat, lon], { radius: 6, color: '#fff', weight: 1.5, fillColor: '#8b5cf6', fillOpacity: 0.95 }).bindTooltip(`#${idx + 1}`).addTo(drawLayer);
                     });
                     if (pts.length >= 2) {
-                        L.polyline(pts, { color: '#38bdf8', weight: 2 }).addTo(markersLayer);
+                        L.polyline(pts, { color: '#8b5cf6', weight: 3 }).addTo(drawLayer);
                     }
                 },
 
@@ -332,6 +542,7 @@
                             fetch(`${API}/workers`).then(x => x.json()),
                         ]);
                         this.health = h.services || {};
+                        this.providers = h.providers || {};
                         this.routes = r.items || [];
                         this.collections = c.items || [];
                         this.workers = w.items || [];
@@ -346,6 +557,7 @@
 
                 selectCollection(id) {
                     this.selectedCollection = id;
+                    fittedCollectionId = '';
                     this.fetchDetails();
                 },
 
@@ -360,6 +572,7 @@
                         this.progressEvents = p.events || [];
                         this.latestCapture = p.latest_capture || null;
                         this.captures = caps.items || [];
+                        this.renderLiveRoute();
                     } catch (e) {}
                 },
 
@@ -416,10 +629,10 @@
                         route_id: this.colRouteId,
                         provider: this.colProvider,
                         camera_mode: this.colMode,
-                        camera_config: { altitude: this.altitude, distance: this.distance, width: this.width, height: this.height, load_timeout_ms: 20000, stabilize_ms: this.stabilizeMs, max_retries: 3 },
+                        camera_config: { altitude: this.altitude, distance: this.distance, width: this.width, height: this.height, pitch: this.pitch, roll: this.roll, fov: this.fov, load_timeout_ms: this.loadTimeoutMs, stabilize_ms: this.stabilizeMs, max_retries: this.maxRetries },
                     });
-                    this.feedback = `Coleção criada: ${d.name}`;
-                    if (d.id) { this.selectedCollection = d.id; this.tab = 'monitoring'; }
+                    this.feedback = d.id ? `Coleção criada: ${d.name}` : `Erro: ${d.detail || 'falha'}`;
+                    if (d.id) { this.selectedCollection = d.id; fittedCollectionId = ''; this.tab = 'monitoring'; }
                     this.colName = '';
                     this.loadAll();
                 },
@@ -429,6 +642,12 @@
                     this.feedback = `Ação '${action}' enviada!`;
                     this.loadAll();
                     this.fetchDetails();
+                },
+
+                toggleCompare(id) {
+                    this.compareIds = this.compareIds.includes(id)
+                        ? this.compareIds.filter(x => x !== id)
+                        : [...this.compareIds.slice(-3), id];
                 },
 
                 estimatedImages() {

@@ -36,8 +36,8 @@
             </div>
 
             @if(($health['status'] ?? 'offline') === 'ok')
-                <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
-                    <iframe src="{{ $frontendUrl }}" class="h-[680px] w-full border-0" title="GeoCollector"></iframe>
+                <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700" style="margin-top: 16px;">
+                    <iframe src="{{ $frontendUrl }}" style="width: 100%; height: 820px; border: 0; display: block;" title="GeoCollector"></iframe>
                 </div>
             @endif
         </x-filament::section>

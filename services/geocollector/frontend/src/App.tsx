@@ -122,7 +122,10 @@ export default function App() {
       setWorkers(w.items || [])
       if (!colRouteId && r.items?.[0]?.id) setColRouteId(r.items[0].id)
       if (!genRouteId && r.items?.[0]?.id) setGenRouteId(r.items[0].id)
-      if (!selectedCollection && c.items?.[0]?.id) setSelectedCollection(c.items[0].id)
+      if (!selectedCollection && c.items?.length) {
+        const withCaptures = c.items.find((item: CollectionItem) => item.completed_captures > 0)
+        setSelectedCollection((withCaptures || c.items[0]).id)
+      }
     } catch {
       // keep UI resilient
     }

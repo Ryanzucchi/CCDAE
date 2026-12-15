@@ -3,7 +3,7 @@
         .aa-wrap { display: flex; flex-direction: column; gap: 16px; color: #f4f4f5; }
         .aa-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 14px 16px; }
         .aa-tools-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #18181b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px 14px; }
-        .aa-tool-group { display: inline-flex; gap: 4px; background: #09090b; padding: 4px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); }
+        .aa-tool-group { display: inline-flex; flex-wrap: wrap; gap: 4px; background: #09090b; padding: 4px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); }
         .aa-tool-btn { padding: 7px 12px; border-radius: 7px; border: none; background: transparent; color: #a1a1aa; font-size: 12px; font-weight: 600; cursor: pointer; }
         .aa-tool-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
         .aa-tool-btn-active { background: #8b5cf6 !important; color: #fff !important; }
@@ -11,9 +11,9 @@
         @media (max-width: 1080px) { .aa-main { grid-template-columns: 1fr; } }
         .aa-stage-card { background: #18181b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 12px; }
         .aa-stage-scroll { overflow: auto; max-height: 700px; border-radius: 10px; background: #09090b; border: 1px solid rgba(255, 255, 255, 0.08); }
-        .aa-stage { position: relative; user-select: none; cursor: crosshair; transform-origin: top left; }
+        .aa-stage { position: relative; user-select: none; }
         .aa-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
-        .aa-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+        .aa-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
         .aa-panel { display: flex; flex-direction: column; gap: 14px; }
         .aa-card { background: #18181b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 15px; }
         .aa-label { display: block; font-size: 12px; color: #a1a1aa; margin-bottom: 5px; font-weight: 500; }
@@ -40,7 +40,7 @@
         x-init="init()"
         @keydown.window.escape="cancelDraft()"
         @keydown.window.backspace="undoDraftPoint($event)"
-        @keydown.window.enter="if (draftPoints.length >= (tool === 'line' ? 2 : 3)) finishPolyDraft()"
+        @keydown.window.enter="if ((tool === 'polygon' && draftPoints.length >= 3) || (tool === 'line' && draftPoints.length >= 2)) finishPolyDraft()"
         class="aa-wrap"
     >
         <!-- Top Selector Toolbar -->
@@ -91,7 +91,7 @@
                             @click="finishPolyDraft()"
                             class="aa-btn aa-btn-green"
                         >Fechar & Salvar (Enter)</button>
-                        <button @click="draftPoints.pop()" class="aa-btn aa-btn-ghost">Desfazer Ponto</button>
+                        <button @click="draftPoints.pop(); redraw();" class="aa-btn aa-btn-ghost">Desfazer Ponto</button>
                         <button @click="cancelDraft()" class="aa-btn aa-btn-red">Cancelar (Esc)</button>
                     </div>
                 </template>
@@ -99,7 +99,7 @@
 
             <div class="aa-tool-group">
                 <template x-for="z in [1, 1.5, 2, 3]" :key="z">
-                    <button @click="zoom = z" class="aa-tool-btn" :class="zoom === z ? 'aa-tool-btn-active' : ''" x-text="(z * 100) + '%'"></button>
+                    <button @click="setZoom(z)" class="aa-tool-btn" :class="zoom === z ? 'aa-tool-btn-active' : ''" x-text="(z * 100) + '%'"></button>
                 </template>
             </div>
         </div>
@@ -109,7 +109,7 @@
         </template>
 
         <div class="aa-main">
-            <!-- Left: Interactive SVG Point-to-Point Canvas -->
+            <!-- Left: Interactive HiDPI Canvas over Image -->
             <div class="aa-stage-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#a1a1aa;flex-wrap:wrap;gap:6px;">
                     <span x-text="toolHint()"></span>
@@ -117,137 +117,34 @@
                 </div>
 
                 <div class="aa-stage-scroll">
-                    <div
-                        x-ref="stage"
-                        class="aa-stage"
-                        :style="'width:' + (zoom * 100) + '%;'"
-                        @mousedown="onStageMouseDown($event)"
-                        @mousemove="onStageMouseMove($event)"
-                        @mouseup="onStageMouseUp($event)"
-                        @dblclick.prevent="if (tool === 'polygon' && draftPoints.length >= 3) finishPolyDraft(); if (tool === 'line' && draftPoints.length >= 2) finishPolyDraft();"
-                    >
+                    <div x-ref="stage" class="aa-stage" :style="'width:' + (zoom * 100) + '%;'">
                         <template x-if="selectedCaptureId">
-                            <img :src="'/ia/geocollector-api/captures/' + selectedCaptureId + '/image'" alt="Captura" />
+                            <img
+                                x-ref="img"
+                                :src="'/ia/geocollector-api/captures/' + selectedCaptureId + '/image'"
+                                alt="Captura"
+                                @load="redraw()"
+                            />
                         </template>
                         <template x-if="!selectedCaptureId">
                             <div style="height:420px;display:grid;place-items:center;color:#71717a;font-size:13px;">Selecione uma coleção com capturas para começar a demarcar.</div>
                         </template>
 
-                        <!-- SVG Vector Layer (0..1000 normalized viewBox) -->
-                        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" class="aa-svg">
-                            <!-- Existing annotations sorted by layer_z ascending so higher Z overlaps lower Z -->
-                            <template x-for="ann in sortedAnnotations()" :key="ann.id">
-                                <g @mousedown.stop="onAnnotationClick(ann, $event)" style="cursor:pointer;">
-                                    <!-- Polygon or Rect -->
-                                    <template x-if="ann.shape_type === 'polygon' || ann.shape_type === 'rect' || !ann.shape_type">
-                                        <polygon
-                                            :points="svgPoints(ann)"
-                                            :fill="hexToRgba(ann.color, selectedAnnotationId === ann.id ? 0.34 : 0.22)"
-                                            :stroke="selectedAnnotationId === ann.id ? '#ffffff' : ann.color"
-                                            :stroke-width="selectedAnnotationId === ann.id ? 3.5 : 2.2"
-                                            vector-effect="non-scaling-stroke"
-                                        />
-                                    </template>
-
-                                    <!-- Line -->
-                                    <template x-if="ann.shape_type === 'line'">
-                                        <polyline
-                                            :points="svgPoints(ann)"
-                                            fill="none"
-                                            :stroke="selectedAnnotationId === ann.id ? '#ffffff' : ann.color"
-                                            :stroke-width="selectedAnnotationId === ann.id ? 4 : 3"
-                                            vector-effect="non-scaling-stroke"
-                                        />
-                                    </template>
-
-                                    <!-- Point -->
-                                    <template x-if="ann.shape_type === 'point'">
-                                        <circle
-                                            :cx="(ann.polygon_norm?.[0]?.[0] ?? ann.x_norm) * 1000"
-                                            :cy="(ann.polygon_norm?.[0]?.[1] ?? ann.y_norm) * 1000"
-                                            r="9"
-                                            :fill="ann.color"
-                                            stroke="#ffffff"
-                                            stroke-width="2.5"
-                                            vector-effect="non-scaling-stroke"
-                                        />
-                                    </template>
-
-                                    <!-- Draggable vertex handles when selected -->
-                                    <template x-if="selectedAnnotationId === ann.id && ann.polygon_norm">
-                                        <g>
-                                            <template x-for="(pt, idx) in ann.polygon_norm" :key="'v-' + ann.id + '-' + idx">
-                                                <circle
-                                                    :cx="pt[0] * 1000"
-                                                    :cy="pt[1] * 1000"
-                                                    r="7"
-                                                    fill="#ffffff"
-                                                    :stroke="ann.color"
-                                                    stroke-width="2.5"
-                                                    vector-effect="non-scaling-stroke"
-                                                    style="cursor:move;"
-                                                    @mousedown.stop="startVertexDrag(ann, idx, $event)"
-                                                />
-                                            </template>
-                                        </g>
-                                    </template>
-                                </g>
-                            </template>
-
-                            <!-- Active point-to-point Polygon / Line draft -->
-                            <template x-if="(tool === 'polygon' || tool === 'line') && draftPoints.length > 0">
-                                <g>
-                                    <polyline
-                                        :points="draftSvgPoints()"
-                                        :fill="tool === 'polygon' ? hexToRgba(newColor, 0.18) : 'none'"
-                                        :stroke="newColor"
-                                        stroke-width="2.5"
-                                        stroke-dasharray="6 4"
-                                        vector-effect="non-scaling-stroke"
-                                    />
-                                    <template x-for="(pt, idx) in draftPoints" :key="'dp-' + idx">
-                                        <circle
-                                            :cx="pt[0] * 1000"
-                                            :cy="pt[1] * 1000"
-                                            :r="idx === 0 && tool === 'polygon' && draftPoints.length >= 3 ? 9 : 6"
-                                            :fill="idx === 0 && tool === 'polygon' && draftPoints.length >= 3 ? '#10b981' : '#ffffff'"
-                                            :stroke="newColor"
-                                            stroke-width="2"
-                                            vector-effect="non-scaling-stroke"
-                                        />
-                                    </template>
-                                </g>
-                            </template>
-
-                            <!-- Active Rectangle draft -->
-                            <template x-if="tool === 'rect' && draftRect">
-                                <rect
-                                    :x="draftRect.x * 1000"
-                                    :y="draftRect.y * 1000"
-                                    :width="draftRect.w * 1000"
-                                    :height="draftRect.h * 1000"
-                                    :fill="hexToRgba(newColor, 0.22)"
-                                    :stroke="newColor"
-                                    stroke-width="2.5"
-                                    stroke-dasharray="6 4"
-                                    vector-effect="non-scaling-stroke"
-                                />
-                            </template>
-                        </svg>
-
-                        <!-- Floating crisp HTML labels over each shape -->
-                        <template x-for="ann in sortedAnnotations()" :key="'tag-' + ann.id">
-                            <div
-                                @mousedown.stop="selectAnnotation(ann)"
-                                :style="'position:absolute;left:' + (ann.x_norm * 100) + '%;top:' + Math.max(0, ann.y_norm * 100 - 3) + '%;z-index:' + (20 + ann.layer_z) + ';background:' + ann.color + ';color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.45);'"
-                                x-text="ann.label + ' • Z' + ann.layer_z + ' • h=' + ann.height_meters + 'm'"
-                            ></div>
-                        </template>
+                        <canvas
+                            x-ref="canvas"
+                            class="aa-canvas"
+                            :style="'cursor:' + (tool === 'select' ? 'default' : 'crosshair')"
+                            @mousedown.prevent="onCanvasMouseDown($event)"
+                            @mousemove="onCanvasMouseMove($event)"
+                            @mouseup="onCanvasMouseUp($event)"
+                            @mouseleave="cursorPt = null; redraw();"
+                            @dblclick.prevent="if ((tool === 'polygon' && draftPoints.length >= 3) || (tool === 'line' && draftPoints.length >= 2)) finishPolyDraft()"
+                        ></canvas>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Sidebar: Class Presets, Inspector, Layers, Elevation Profile -->
+            <!-- Right Sidebar -->
             <div class="aa-panel">
                 <div class="aa-card">
                     <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Classe & Altura da Próxima Marcação</div>
@@ -269,7 +166,7 @@
                         </div>
                         <div>
                             <label class="aa-label">Cor</label>
-                            <input type="color" x-model="newColor" class="aa-input" style="height:36px;padding:2px;" />
+                            <input type="color" x-model="newColor" @input="redraw()" class="aa-input" style="height:36px;padding:2px;" />
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
@@ -394,6 +291,7 @@
                 editForm: { label: '', color: '#38bdf8', layer_z: 1, base_elevation_meters: 0, height_meters: 1, notes: '' },
 
                 async init() {
+                    window.addEventListener('resize', () => this.redraw());
                     const params = new URLSearchParams(window.location.search);
                     const queryCapture = params.get('capture');
                     const cData = await fetch(`${API}/collections`).then(r => r.json());
@@ -422,12 +320,17 @@
                     this.cancelDraft();
                 },
 
+                setZoom(z) {
+                    this.zoom = z;
+                    this.$nextTick(() => this.redraw());
+                },
+
                 toolHint() {
-                    if (this.tool === 'polygon') return 'Polígono: clique ponto a ponto. Clique no 1º ponto verde, dê duplo clique ou aperte Enter para fechar.';
+                    if (this.tool === 'polygon') return 'Polígono: clique ponto a ponto sobre a foto. Clique no 1º ponto verde, dê duplo clique ou aperte Enter para fechar.';
                     if (this.tool === 'rect') return 'Retângulo: clique e arraste sobre a imagem.';
                     if (this.tool === 'line') return 'Linha: clique 2 ou mais pontos e dê duplo clique ou aperte Enter para salvar.';
                     if (this.tool === 'point') return 'Ponto: clique em um local exato para marcar (ex: quadro de energia, medidor).';
-                    return 'Selecionar: clique em uma forma para editar e arraste os círculos brancos para ajustar vértices.';
+                    return 'Selecionar: clique em uma forma para editar e arraste os círculos brancos para mover vértices.';
                 },
 
                 async loadCaptures(preferredCaptureId = null) {
@@ -441,9 +344,10 @@
                 async loadAnnotations() {
                     this.selectedAnnotationId = '';
                     this.cancelDraft();
-                    if (!this.selectedCaptureId) { this.annotations = []; return; }
+                    if (!this.selectedCaptureId) { this.annotations = []; this.redraw(); return; }
                     const d = await fetch(`${API}/captures/${this.selectedCaptureId}/annotations`).then(r => r.json());
                     this.annotations = d.items || [];
+                    this.$nextTick(() => this.redraw());
                 },
 
                 currentCapture() {
@@ -461,6 +365,7 @@
                     this.newBaseElevation = p.base;
                     this.newHeightMeters = p.height;
                     if (p.tool) this.tool = p.tool;
+                    this.redraw();
                 },
 
                 selectedAnnotation() {
@@ -477,44 +382,94 @@
                         height_meters: ann.height_meters,
                         notes: ann.notes || '',
                     };
+                    this.redraw();
                 },
 
-                onAnnotationClick(ann, e) {
-                    if (this.tool === 'select') {
-                        this.selectAnnotation(ann);
-                    } else {
-                        // Allow drawing directly ON TOP of lower layers (overlapping areas!)
-                        this.onStageMouseDown(e);
-                    }
+                getNormPoints(ann) {
+                    if (ann.polygon_norm && ann.polygon_norm.length) return ann.polygon_norm;
+                    return [
+                        [ann.x_norm, ann.y_norm],
+                        [ann.x_norm + ann.w_norm, ann.y_norm],
+                        [ann.x_norm + ann.w_norm, ann.y_norm + ann.h_norm],
+                        [ann.x_norm, ann.y_norm + ann.h_norm],
+                    ];
                 },
 
                 getNormCoord(e) {
-                    const rect = this.$refs.stage.getBoundingClientRect();
+                    const rect = this.$refs.canvas.getBoundingClientRect();
                     return [
                         Number(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)).toFixed(5)),
                         Number(Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)).toFixed(5)),
                     ];
                 },
 
-                onStageMouseDown(e) {
+                pointInPolygon(pt, poly) {
+                    let inside = false;
+                    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                        const xi = poly[i][0], yi = poly[i][1];
+                        const xj = poly[j][0], yj = poly[j][1];
+                        const intersect = ((yi > pt[1]) !== (yj > pt[1])) &&
+                            (pt[0] < ((xj - xi) * (pt[1] - yi)) / ((yj - yi) || 1e-9) + xi);
+                        if (intersect) inside = !inside;
+                    }
+                    return inside;
+                },
+
+                onCanvasMouseDown(e) {
                     if (!this.selectedCaptureId) return;
                     const pt = this.getNormCoord(e);
+
+                    if (this.tool === 'select') {
+                        // 1. Check draggable vertex handles of currently selected shape
+                        const sel = this.selectedAnnotation();
+                        if (sel) {
+                            const pts = this.getNormPoints(sel);
+                            for (let i = 0; i < pts.length; i++) {
+                                if (Math.hypot(pt[0] - pts[i][0], pt[1] - pts[i][1]) < 0.018) {
+                                    sel.polygon_norm = pts.map(p => [...p]);
+                                    this.draggingVertex = { ann: sel, idx: i };
+                                    return;
+                                }
+                            }
+                        }
+                        // 2. Hit-test shapes from highest Z to lowest Z
+                        const topDown = this.sortedAnnotations().slice().reverse();
+                        for (const ann of topDown) {
+                            const pts = this.getNormPoints(ann);
+                            if (ann.shape_type === 'point' && Math.hypot(pt[0] - pts[0][0], pt[1] - pts[0][1]) < 0.022) {
+                                this.selectAnnotation(ann);
+                                return;
+                            }
+                            if (pts.length >= 3 && this.pointInPolygon(pt, pts)) {
+                                this.selectAnnotation(ann);
+                                return;
+                            }
+                            if (pt[0] >= ann.x_norm - 0.01 && pt[0] <= ann.x_norm + ann.w_norm + 0.01 && pt[1] >= ann.y_norm - 0.01 && pt[1] <= ann.y_norm + ann.h_norm + 0.01) {
+                                this.selectAnnotation(ann);
+                                return;
+                            }
+                        }
+                        this.selectedAnnotationId = '';
+                        this.redraw();
+                        return;
+                    }
 
                     if (this.tool === 'polygon') {
                         if (this.draftPoints.length >= 3) {
                             const first = this.draftPoints[0];
-                            const dist = Math.hypot(pt[0] - first[0], pt[1] - first[1]);
-                            if (dist < 0.018) {
+                            if (Math.hypot(pt[0] - first[0], pt[1] - first[1]) < 0.02) {
                                 this.finishPolyDraft();
                                 return;
                             }
                         }
                         this.draftPoints.push(pt);
+                        this.redraw();
                         return;
                     }
 
                     if (this.tool === 'line') {
                         this.draftPoints.push(pt);
+                        this.redraw();
                         return;
                     }
 
@@ -527,17 +482,19 @@
                         this.drawingRect = true;
                         this.rectStart = pt;
                         this.draftRect = { x: pt[0], y: pt[1], w: 0, h: 0 };
+                        this.redraw();
                     }
                 },
 
-                onStageMouseMove(e) {
+                onCanvasMouseMove(e) {
+                    if (!this.selectedCaptureId) return;
                     const pt = this.getNormCoord(e);
                     this.cursorPt = pt;
 
                     if (this.draggingVertex) {
                         const { ann, idx } = this.draggingVertex;
                         ann.polygon_norm[idx] = pt;
-                        this.annotations = [...this.annotations];
+                        this.redraw();
                         return;
                     }
 
@@ -548,19 +505,30 @@
                             w: Math.abs(pt[0] - this.rectStart[0]),
                             h: Math.abs(pt[1] - this.rectStart[1]),
                         };
+                        this.redraw();
+                        return;
+                    }
+
+                    if (this.draftPoints.length > 0) {
+                        this.redraw();
                     }
                 },
 
-                async onStageMouseUp() {
+                async onCanvasMouseUp() {
                     if (this.draggingVertex) {
                         const { ann } = this.draggingVertex;
                         this.draggingVertex = null;
-                        await fetch(`${API}/annotations/${ann.id}`, {
+                        const res = await fetch(`${API}/annotations/${ann.id}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
                             body: JSON.stringify({ polygon_norm: ann.polygon_norm }),
                         });
-                        this.feedback = `Vértice de '${ann.label}' atualizado.`;
+                        if (res.ok) {
+                            const updated = await res.json();
+                            this.annotations = this.annotations.map(a => a.id === updated.id ? updated : a);
+                            this.feedback = `Vértice de '${updated.label}' salvo.`;
+                        }
+                        this.redraw();
                         return;
                     }
 
@@ -568,19 +536,14 @@
                         this.drawingRect = false;
                         const r = this.draftRect;
                         this.draftRect = null;
-                        if (r.w < 0.01 || r.h < 0.01) return;
-                        const pts = [
+                        if (r.w < 0.01 || r.h < 0.01) { this.redraw(); return; }
+                        await this.createShape('rect', [
                             [r.x, r.y],
                             [r.x + r.w, r.y],
                             [r.x + r.w, r.y + r.h],
                             [r.x, r.y + r.h],
-                        ];
-                        await this.createShape('rect', pts);
+                        ]);
                     }
-                },
-
-                startVertexDrag(ann, idx) {
-                    this.draggingVertex = { ann, idx };
                 },
 
                 undoDraftPoint(e) {
@@ -588,6 +551,7 @@
                     if (this.draftPoints.length > 0) {
                         e.preventDefault();
                         this.draftPoints.pop();
+                        this.redraw();
                     }
                 },
 
@@ -596,13 +560,17 @@
                     this.draftRect = null;
                     this.drawingRect = false;
                     this.draggingVertex = null;
+                    this.redraw();
                 },
 
                 async finishPolyDraft() {
                     const pts = [...this.draftPoints];
                     const shapeType = this.tool === 'line' ? 'line' : 'polygon';
                     this.draftPoints = [];
-                    if ((shapeType === 'polygon' && pts.length < 3) || (shapeType === 'line' && pts.length < 2)) return;
+                    if ((shapeType === 'polygon' && pts.length < 3) || (shapeType === 'line' && pts.length < 2)) {
+                        this.redraw();
+                        return;
+                    }
                     await this.createShape(shapeType, pts);
                 },
 
@@ -625,31 +593,136 @@
                         this.annotations.push(created);
                         this.selectAnnotation(created);
                         this.feedback = `Demarcação '${created.label}' (${shapeType}, ${points.length} pts, Z${created.layer_z}, h=${created.height_meters}m) salva!`;
+                    } else {
+                        this.feedback = `Erro ao salvar: ${created.detail || res.status}`;
                     }
-                },
-
-                svgPoints(ann) {
-                    const pts = ann.polygon_norm && ann.polygon_norm.length
-                        ? ann.polygon_norm
-                        : [
-                            [ann.x_norm, ann.y_norm],
-                            [ann.x_norm + ann.w_norm, ann.y_norm],
-                            [ann.x_norm + ann.w_norm, ann.y_norm + ann.h_norm],
-                            [ann.x_norm, ann.y_norm + ann.h_norm],
-                        ];
-                    return pts.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
-                },
-
-                draftSvgPoints() {
-                    const pts = this.cursorPt ? [...this.draftPoints, this.cursorPt] : this.draftPoints;
-                    return pts.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
+                    this.redraw();
                 },
 
                 hexToRgba(hex, alpha) {
                     const clean = (hex || '#38bdf8').replace('#', '');
                     const n = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
-                    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-                    return `rgba(${r},${g},${b},${alpha})`;
+                    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+                },
+
+                redraw() {
+                    const canvas = this.$refs.canvas;
+                    const stage = this.$refs.stage;
+                    if (!canvas || !stage) return;
+                    const w = stage.clientWidth;
+                    const h = stage.clientHeight;
+                    if (!w || !h) return;
+
+                    const dpr = window.devicePixelRatio || 1;
+                    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+                        canvas.width = Math.round(w * dpr);
+                        canvas.height = Math.round(h * dpr);
+                    }
+                    const ctx = canvas.getContext('2d');
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+
+                    // 1. Draw saved annotations sorted by layer_z ascending
+                    for (const ann of this.sortedAnnotations()) {
+                        const pts = this.getNormPoints(ann).map(p => [p[0] * w, p[1] * h]);
+                        const isSel = ann.id === this.selectedAnnotationId;
+                        const shape = ann.shape_type || 'polygon';
+
+                        ctx.save();
+                        if (shape === 'point') {
+                            ctx.beginPath();
+                            ctx.arc(pts[0][0], pts[0][1], 7, 0, Math.PI * 2);
+                            ctx.fillStyle = ann.color;
+                            ctx.fill();
+                            ctx.lineWidth = isSel ? 3 : 2;
+                            ctx.strokeStyle = '#ffffff';
+                            ctx.stroke();
+                        } else if (shape === 'line') {
+                            ctx.beginPath();
+                            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+                            ctx.lineWidth = isSel ? 4 : 3;
+                            ctx.strokeStyle = isSel ? '#ffffff' : ann.color;
+                            ctx.stroke();
+                        } else {
+                            ctx.beginPath();
+                            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+                            ctx.closePath();
+                            ctx.fillStyle = this.hexToRgba(ann.color, isSel ? 0.34 : 0.22);
+                            ctx.fill();
+                            ctx.lineWidth = isSel ? 3 : 2;
+                            ctx.strokeStyle = isSel ? '#ffffff' : ann.color;
+                            ctx.stroke();
+                        }
+
+                        // Label badge
+                        const tagText = `${ann.label} • Z${ann.layer_z} • h=${ann.height_meters}m`;
+                        ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+                        const tw = ctx.measureText(tagText).width + 10;
+                        const tx = Math.max(4, Math.min(w - tw - 4, pts[0][0]));
+                        const ty = Math.max(20, pts[0][1] - 6);
+                        ctx.fillStyle = ann.color;
+                        ctx.fillRect(tx, ty - 15, tw, 17);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillText(tagText, tx + 5, ty - 3);
+
+                        // Vertex handles when selected
+                        if (isSel) {
+                            for (const p of pts) {
+                                ctx.beginPath();
+                                ctx.arc(p[0], p[1], 5.5, 0, Math.PI * 2);
+                                ctx.fillStyle = '#ffffff';
+                                ctx.fill();
+                                ctx.lineWidth = 2;
+                                ctx.strokeStyle = ann.color;
+                                ctx.stroke();
+                            }
+                        }
+                        ctx.restore();
+                    }
+
+                    // 2. Draw active point-to-point Polygon / Line draft
+                    if ((this.tool === 'polygon' || this.tool === 'line') && this.draftPoints.length > 0) {
+                        const pts = this.draftPoints.map(p => [p[0] * w, p[1] * h]);
+                        ctx.save();
+                        ctx.beginPath();
+                        pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+                        if (this.cursorPt) {
+                            ctx.lineTo(this.cursorPt[0] * w, this.cursorPt[1] * h);
+                        }
+                        if (this.tool === 'polygon' && pts.length >= 2) {
+                            ctx.fillStyle = this.hexToRgba(this.newColor, 0.16);
+                            ctx.fill();
+                        }
+                        ctx.setLineDash([6, 4]);
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeStyle = this.newColor;
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        pts.forEach((p, idx) => {
+                            const isCloseTarget = idx === 0 && this.tool === 'polygon' && pts.length >= 3;
+                            ctx.beginPath();
+                            ctx.arc(p[0], p[1], isCloseTarget ? 8 : 5, 0, Math.PI * 2);
+                            ctx.fillStyle = isCloseTarget ? '#10b981' : '#ffffff';
+                            ctx.fill();
+                            ctx.lineWidth = 2;
+                            ctx.strokeStyle = this.newColor;
+                            ctx.stroke();
+                        });
+                        ctx.restore();
+                    }
+
+                    // 3. Draw active Rectangle draft
+                    if (this.tool === 'rect' && this.draftRect) {
+                        ctx.save();
+                        ctx.setLineDash([6, 4]);
+                        ctx.fillStyle = this.hexToRgba(this.newColor, 0.22);
+                        ctx.strokeStyle = this.newColor;
+                        ctx.lineWidth = 2.5;
+                        ctx.fillRect(this.draftRect.x * w, this.draftRect.y * h, this.draftRect.w * w, this.draftRect.h * h);
+                        ctx.strokeRect(this.draftRect.x * w, this.draftRect.y * h, this.draftRect.w * w, this.draftRect.h * h);
+                        ctx.restore();
+                    }
                 },
 
                 elevBarStyle(ann) {
@@ -665,12 +738,13 @@
                     const res = await fetch(`${API}/annotations/${ann.id}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
-                        body: JSON.stringify({ ...this.editForm, polygon_norm: ann.polygon_norm }),
+                        body: JSON.stringify({ ...this.editForm, polygon_norm: this.getNormPoints(ann) }),
                     });
                     const updated = await res.json();
                     if (res.ok) {
                         this.annotations = this.annotations.map(a => a.id === updated.id ? updated : a);
                         this.feedback = `Área '${updated.label}' salva.`;
+                        this.redraw();
                     }
                 },
 
@@ -685,6 +759,7 @@
                     if (res.ok) {
                         this.annotations = this.annotations.map(a => a.id === updated.id ? updated : a);
                         if (this.selectedAnnotationId === updated.id) this.editForm.layer_z = updated.layer_z;
+                        this.redraw();
                     }
                 },
 
@@ -698,6 +773,7 @@
                     this.annotations = this.annotations.filter(a => a.id !== ann.id);
                     this.selectedAnnotationId = '';
                     this.feedback = `Demarcação '${ann.label}' excluída.`;
+                    this.redraw();
                 },
             };
         }

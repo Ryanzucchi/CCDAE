@@ -77,6 +77,10 @@
         @keyframes iaPulse { 0% { transform: scale(0.9); opacity: 1; } 70% { transform: scale(2.2); opacity: 0; } 100% { transform: scale(2.2); opacity: 0; } }
         .ia-bot-pulse { width: 16px; height: 16px; border-radius: 999px; background: #f59e0b; border: 2px solid #fff; position: relative; box-shadow: 0 0 12px #f59e0b; }
         .ia-bot-pulse::after { content: ''; position: absolute; inset: -4px; border-radius: 999px; border: 2px solid #fbbf24; animation: iaPulse 1.6s infinite; }
+        #geocollector-live-map .leaflet-tile-pane { z-index: 200 !important; }
+        #geocollector-live-map .leaflet-overlay-pane { z-index: 520 !important; }
+        #geocollector-live-map .leaflet-route-pane { z-index: 560 !important; pointer-events: none; }
+        #geocollector-live-map .leaflet-marker-pane { z-index: 650 !important; }
     </style>
 
     <div x-data="geoCollectorApp()" x-init="init()" class="ia-wrap">
@@ -563,8 +567,12 @@
 
                 initLiveMap() {
                     if (liveMap || !window.L || !document.getElementById('geocollector-live-map')) return;
-                    liveCanvasRenderer = L.canvas({ padding: 0.5 });
                     liveMap = L.map('geocollector-live-map', { preferCanvas: true }).setView([-16.0715, -57.6789], 13);
+                    const routePane = liveMap.createPane('routePane');
+                    routePane.classList.add('leaflet-route-pane');
+                    routePane.style.zIndex = '560';
+                    routePane.style.pointerEvents = 'none';
+                    liveCanvasRenderer = L.canvas({ pane: 'routePane', padding: 0.5 });
                     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                         maxZoom: 17,
                         attribution: 'Esri World Imagery',
@@ -616,40 +624,43 @@
                         byVia.get(key).push(p);
                     }
 
-                    // Draw all street polylines on HTML5 Canvas (60fps even for 1,700+ streets)
+                    // Draw all street polylines on HTML5 Canvas above satellite tiles (routePane z-index 560)
                     byVia.forEach(pts => {
                         if (pts.length >= 2) {
                             L.polyline(pts.map(p => [p[0], p[1]]), {
+                                pane: 'routePane',
                                 renderer: liveCanvasRenderer,
-                                color: '#a78bfa',
-                                weight: 2.5,
-                                opacity: 0.85,
+                                color: '#c084fc',
+                                weight: 3,
+                                opacity: 0.92,
                             }).addTo(liveLayer);
                         }
                         const donePts = pts.filter(p => p[2] === 2);
                         if (donePts.length >= 2) {
                             L.polyline(donePts.map(p => [p[0], p[1]]), {
+                                pane: 'routePane',
                                 renderer: liveCanvasRenderer,
                                 color: '#10b981',
-                                weight: 4,
-                                opacity: 0.95,
+                                weight: 4.5,
+                                opacity: 0.98,
                             }).addTo(liveLayer);
                         }
                     });
 
-                    // Draw equidistant capture dots on Canvas (downsample only visually if >10k? Canvas handles 24k easily!)
+                    // Draw equidistant capture dots on Canvas above satellite tiles
                     const stride = routeMapPoints.length > 12000 ? 2 : 1;
                     for (let i = 0; i < routeMapPoints.length; i += stride) {
                         const p = routeMapPoints[i];
                         const code = p[2];
-                        const color = code === 2 ? '#10b981' : code === 1 ? '#f59e0b' : code === 3 ? '#f43f5e' : '#f4f4f5';
+                        const color = code === 2 ? '#10b981' : code === 1 ? '#f59e0b' : code === 3 ? '#f43f5e' : '#ffffff';
                         L.circleMarker([p[0], p[1]], {
+                            pane: 'routePane',
                             renderer: liveCanvasRenderer,
-                            radius: code === 1 ? 6 : 2.6,
+                            radius: code === 1 ? 6 : 2.8,
                             color: '#18181b',
-                            weight: 0.6,
+                            weight: 0.8,
                             fillColor: color,
-                            fillOpacity: 0.9,
+                            fillOpacity: 0.95,
                         }).addTo(liveLayer);
                     }
 

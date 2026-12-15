@@ -24,6 +24,7 @@ class MinIOStorage(ObjectStorage):
             access_key=self.settings.minio_root_user,
             secret_key=self.settings.minio_root_password,
             secure=self.settings.minio_secure,
+            region="us-east-1",
         )
 
     def default_buckets(self) -> list[str]:

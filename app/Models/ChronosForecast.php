@@ -2,11 +2,24 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class ChronosForecast extends Model
 {
-    protected $table = 'chronos_forecasts';
+    public const SERIES_TABLES = [
+        'temperatura' => 'chronos_2_small_temperatura',
+        'chuva' => 'chronos_2_small_precipitacao',
+        'vento' => 'chronos_2_small_vento',
+        'pm25' => 'chronos_2_small_pm25',
+        'transito_velocidade' => 'chronos_2_small_transito_velocidade',
+        'transito_congestionamento' => 'chronos_2_small_transito_congestionamento',
+        'infracoes_acidentes' => 'chronos_2_small_infracoes_acidentes',
+    ];
+
+    protected $table = 'predictions.chronos_2_small_temperatura';
 
     protected $fillable = [
         'serie',
@@ -41,4 +54,28 @@ class ChronosForecast extends Model
         'is_backtest' => 'boolean',
         'metadata' => 'array',
     ];
+
+    public static function tableForSerie(string $serie): string
+    {
+        if (! isset(self::SERIES_TABLES[$serie])) {
+            throw new InvalidArgumentException("Série Chronos desconhecida: {$serie}");
+        }
+
+        return self::SERIES_TABLES[$serie];
+    }
+
+    public static function qualifiedTableForSerie(string $serie): string
+    {
+        $table = self::tableForSerie($serie);
+
+        return DB::getDriverName() === 'pgsql' ? "predictions.{$table}" : $table;
+    }
+
+    public static function forSerie(string $serie): Builder
+    {
+        $instance = new static;
+        $instance->setTable(self::qualifiedTableForSerie($serie));
+
+        return $instance->newQuery();
+    }
 }

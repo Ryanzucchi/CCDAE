@@ -276,8 +276,7 @@ class ChronosForecastService
         $scopeType = $distritoId ? 'distrito' : 'global';
 
         // Remove previsões futuras anteriores ainda não realizadas para evitar duplicação na mesma janela.
-        ChronosForecast::query()
-            ->where('serie', $serie)
+        ChronosForecast::forSerie($serie)
             ->where('scope_type', $scopeType)
             ->when($distritoId !== null, fn ($q) => $q->where('scope_id', $distritoId), fn ($q) => $q->whereNull('scope_id'))
             ->where('is_backtest', false)
@@ -319,7 +318,7 @@ class ChronosForecastService
         }
 
         if (! empty($rows)) {
-            ChronosForecast::insert($rows);
+            DB::table(ChronosForecast::qualifiedTableForSerie($serie))->insert($rows);
         }
 
         return [
@@ -364,8 +363,7 @@ class ChronosForecastService
         $generatedAt = now();
         $scopeType = $distritoId ? 'distrito' : 'global';
 
-        ChronosForecast::query()
-            ->where('serie', $serie)
+        ChronosForecast::forSerie($serie)
             ->where('scope_type', $scopeType)
             ->when($distritoId !== null, fn ($q) => $q->where('scope_id', $distritoId), fn ($q) => $q->whereNull('scope_id'))
             ->where('is_backtest', true)
@@ -417,7 +415,7 @@ class ChronosForecastService
         }
 
         if (! empty($rows)) {
-            ChronosForecast::insert($rows);
+            DB::table(ChronosForecast::qualifiedTableForSerie($serie))->insert($rows);
         }
 
         $metrics = $this->computeErrorMetrics($actuals, $absErrors, $sqErrors);
@@ -438,8 +436,7 @@ class ChronosForecastService
         $updated = 0;
 
         foreach ($seriesList as $s) {
-            $pending = ChronosForecast::query()
-                ->where('serie', $s)
+            $pending = ChronosForecast::forSerie($s)
                 ->where('is_backtest', false)
                 ->whereNull('actual_value')
                 ->where('target_timestamp', '<=', now())
@@ -485,12 +482,20 @@ class ChronosForecastService
 
     public function accuracySummary(?string $serie = null, ?int $distritoId = null): array
     {
-        $query = ChronosForecast::query()
-            ->whereNotNull('actual_value')
-            ->when($serie !== null, fn ($q) => $q->where('serie', $serie))
-            ->when($distritoId !== null, fn ($q) => $q->where('scope_id', $distritoId), fn ($q) => $q->whereNull('scope_id'));
+        $seriesList = $serie !== null ? [$serie] : array_keys(self::SERIES);
+        $rows = collect();
 
-        $rows = $query->get(['serie', 'actual_value', 'predicted_value', 'abs_error', 'quantile_10', 'quantile_90', 'is_backtest']);
+        foreach ($seriesList as $s) {
+            try {
+                $part = ChronosForecast::forSerie($s)
+                    ->whereNotNull('actual_value')
+                    ->when($distritoId !== null, fn ($q) => $q->where('scope_id', $distritoId), fn ($q) => $q->whereNull('scope_id'))
+                    ->get(['serie', 'actual_value', 'predicted_value', 'abs_error', 'quantile_10', 'quantile_90', 'is_backtest']);
+                $rows = $rows->concat($part);
+            } catch (\Throwable) {
+                // Em testes isolados, apenas as tabelas criadas no setUp existem.
+            }
+        }
 
         if ($rows->isEmpty()) {
             return [

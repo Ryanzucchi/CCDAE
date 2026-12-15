@@ -111,8 +111,8 @@ class TrafficTimelineController extends Controller
             ];
         };
 
-        $cSpeed = DB::table('chronos_forecasts')->where('serie', 'transito_velocidade')->where('is_backtest', false)->whereNull('scope_id')->orderBy('step_index')->orderByDesc('generated_at')->first();
-        $cCong = DB::table('chronos_forecasts')->where('serie', 'transito_congestionamento')->where('is_backtest', false)->whereNull('scope_id')->orderBy('step_index')->orderByDesc('generated_at')->first();
+        $cSpeed = \App\Models\ChronosForecast::forSerie('transito_velocidade')->where('is_backtest', false)->whereNull('scope_id')->orderBy('step_index')->orderByDesc('generated_at')->first();
+        $cCong = \App\Models\ChronosForecast::forSerie('transito_congestionamento')->where('is_backtest', false)->whereNull('scope_id')->orderBy('step_index')->orderByDesc('generated_at')->first();
 
         return [
             'real' => $avgFor(['real', 'misto']),
@@ -127,16 +127,14 @@ class TrafficTimelineController extends Controller
 
     protected function buildChronosTimeline(?int $districtId, array $summary): array
     {
-        $speedSteps = DB::table('chronos_forecasts')
-            ->where('serie', 'transito_velocidade')
+        $speedSteps = \App\Models\ChronosForecast::forSerie('transito_velocidade')
             ->where('is_backtest', false)
             ->whereNull('scope_id')
             ->orderBy('target_timestamp')
             ->limit(12)
             ->get();
 
-        $congSteps = DB::table('chronos_forecasts')
-            ->where('serie', 'transito_congestionamento')
+        $congSteps = \App\Models\ChronosForecast::forSerie('transito_congestionamento')
             ->where('is_backtest', false)
             ->whereNull('scope_id')
             ->orderBy('target_timestamp')

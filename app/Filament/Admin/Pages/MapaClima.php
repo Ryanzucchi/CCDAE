@@ -162,8 +162,7 @@ class MapaClima extends Page
 
             $chronosLatest = [];
             foreach (['temperatura', 'vento', 'chuva', 'pm25'] as $serie) {
-                $row = DB::table('chronos_forecasts')
-                    ->where('serie', $serie)
+                $row = \App\Models\ChronosForecast::forSerie($serie)
                     ->where('is_backtest', false)
                     ->whereNull('scope_id')
                     ->orderBy('step_index')

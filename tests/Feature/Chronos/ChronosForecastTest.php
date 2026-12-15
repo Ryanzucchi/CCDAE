@@ -29,7 +29,7 @@ class ChronosForecastTest extends TestCase
         ]);
         DB::purge('sqlite');
 
-        Schema::create('chronos_forecasts', function (Blueprint $table) {
+        Schema::create('chronos_2_small_temperatura', function (Blueprint $table) {
             $table->id();
             $table->string('serie', 64);
             $table->string('scope_type', 32)->default('global');
@@ -138,7 +138,7 @@ class ChronosForecastTest extends TestCase
         $forecast = $service->forecastSeries('temperatura', null, 3);
         $this->assertSame('ok', $forecast['status']);
         $this->assertSame(3, $forecast['created']);
-        $this->assertSame(3, ChronosForecast::where('is_backtest', false)->count());
+        $this->assertSame(3, ChronosForecast::forSerie('temperatura')->where('is_backtest', false)->count());
 
         $backtest = $service->backtestSeries('temperatura', null, 3);
         $this->assertSame('ok', $backtest['status']);

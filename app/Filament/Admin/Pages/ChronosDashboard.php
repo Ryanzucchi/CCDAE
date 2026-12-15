@@ -185,8 +185,7 @@ class ChronosDashboard extends Page
 
         $realPoints = $service->loadRealSeries($this->selectedSerie, $distritoId, 48);
 
-        $forecasts = ChronosForecast::query()
-            ->where('serie', $this->selectedSerie)
+        $forecasts = ChronosForecast::forSerie($this->selectedSerie)
             ->when($distritoId !== null, fn ($q) => $q->where('scope_id', $distritoId), fn ($q) => $q->whereNull('scope_id'))
             ->orderBy('target_timestamp')
             ->limit(160)
@@ -201,8 +200,7 @@ class ChronosDashboard extends Page
         $seriesSummary = [];
         foreach (ChronosForecastService::SERIES as $key => $item) {
             $sAcc = $service->accuracySummary($key, null);
-            $latestForecast = ChronosForecast::query()
-                ->where('serie', $key)
+            $latestForecast = ChronosForecast::forSerie($key)
                 ->where('is_backtest', false)
                 ->whereNull('scope_id')
                 ->orderByDesc('target_timestamp')

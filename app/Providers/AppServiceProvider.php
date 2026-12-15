@@ -6,7 +6,9 @@ use App\Services\Internet\Contracts\AntennaProvider;
 use App\Services\Internet\OverpassAntennaProvider;
 use App\Services\Osm\CommercialBuildingProvider;
 use App\Services\Osm\Contracts\BuildingProvider;
+use App\Support\Filament\PanelSwitcher;
 use App\Support\TechStackResolver;
+use Filament\Panel;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(BuildingProvider::class, CommercialBuildingProvider::class);
         $this->app->bind(AntennaProvider::class, OverpassAntennaProvider::class);
+
+        Panel::configureUsing(function (Panel $panel): void {
+            $panel->userMenuItems(PanelSwitcher::userMenuItems());
+        });
     }
 
     /**

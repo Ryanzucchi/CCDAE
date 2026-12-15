@@ -166,6 +166,7 @@ class CaptureAnnotation(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     capture_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("captures.id", ondelete="CASCADE"), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
+    shape_type: Mapped[str] = mapped_column(String(24), default="polygon")
     color: Mapped[str] = mapped_column(String(24), default="#38bdf8")
     layer_z: Mapped[int] = mapped_column(Integer, default=1)
     height_meters: Mapped[float] = mapped_column(Float, default=3.0)

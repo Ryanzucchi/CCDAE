@@ -32,6 +32,10 @@ class PanelSwitcher
             'label' => 'IPTU e Cadastro',
             'icon' => 'heroicon-o-building-office-2',
         ],
+        'ia' => [
+            'label' => 'IA & GeoCollector',
+            'icon' => 'heroicon-o-cpu-chip',
+        ],
     ];
 
     /**

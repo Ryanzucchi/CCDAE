@@ -74,6 +74,9 @@
         .ia-log-item { padding: 8px 10px; border-radius: 8px; background: var(--ia-bg); border: 1px solid var(--ia-border); font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .ia-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--ia-muted); margin-top: 8px; }
         .ia-toast { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: rgba(139, 92, 246, 0.14); border: 1px solid rgba(139, 92, 246, 0.35); color: #ddd6fe; font-size: 13px; }
+        @keyframes iaPulse { 0% { transform: scale(0.9); opacity: 1; } 70% { transform: scale(2.2); opacity: 0; } 100% { transform: scale(2.2); opacity: 0; } }
+        .ia-bot-pulse { width: 16px; height: 16px; border-radius: 999px; background: #f59e0b; border: 2px solid #fff; position: relative; box-shadow: 0 0 12px #f59e0b; }
+        .ia-bot-pulse::after { content: ''; position: absolute; inset: -4px; border-radius: 999px; border: 2px solid #fbbf24; animation: iaPulse 1.6s infinite; }
     </style>
 
     <div x-data="geoCollectorApp()" x-init="init()" class="ia-wrap">
@@ -145,7 +148,7 @@
                         <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;">
                             <div>
                                 <span style="color:var(--ia-muted);">Pontos: </span>
-                                <strong x-text="progressPoints.filter(p => p.status === 'completed').length + ' / ' + activeCollectionObj().total_points"></strong>
+                                <strong x-text="completedPointsCount + ' / ' + activeCollectionObj().total_points"></strong>
                             </div>
                             <div>
                                 <span style="color:var(--ia-muted);">Fotos: </span>
@@ -167,29 +170,20 @@
             <div class="ia-hero-2col">
                 <div class="ia-card">
                     <div class="ia-card-title">
-                        <span>Demarcação da Rota ao Vivo</span>
-                        <span class="ia-card-sub" x-text="activeCollectionObj() ? activeCollectionObj().name : 'Selecione uma coleção'"></span>
+                        <span>Demarcação da Rota ao Vivo — Cidade Inteira (Espaçamento Fixo 35m)</span>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                            <span class="ia-card-sub" x-text="routeMapTotal ? (routeMapTotal + ' pontos traçados') : 'Carregando rota...'"></span>
+                            <button @click="focusOnBot()" class="ia-btn ia-btn-ghost ia-btn-sm">Focar no Bot</button>
+                            <button @click="fitFullRoute()" class="ia-btn ia-btn-ghost ia-btn-sm">Ver Cidade Inteira</button>
+                        </div>
                     </div>
-                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center;">
-                        <select x-model="selectedDistrictId" class="ia-input" style="flex:1;min-width:170px;padding:6px 10px;font-size:12px;">
-                            <template x-for="d in districts" :key="'live-d-' + d.id">
-                                <option :value="d.id" x-text="d.nome + ' (' + d.km_vias + ' km)'"></option>
-                            </template>
-                        </select>
-                        <select x-model.number="districtStepMeters" class="ia-input" style="width:140px;padding:6px 10px;font-size:12px;">
-                            <option :value="20">Fixo 20m</option>
-                            <option :value="35">Fixo 35m</option>
-                            <option :value="50">Fixo 50m</option>
-                        </select>
-                        <button @click="generateAndTraceDistrictOnLiveMap()" class="ia-btn ia-btn-primary ia-btn-sm">Traçar Rota no Mapa</button>
-                    </div>
-                    <div id="geocollector-live-map" style="height: 360px; width: 100%; border-radius: 10px; z-index: 1; background: #09090b;"></div>
+                    <div id="geocollector-live-map" style="height: 410px; width: 100%; border-radius: 10px; z-index: 1; background: #09090b;"></div>
                     <div class="ia-legend">
-                        <span><span class="ia-dot" style="background:#10b981;margin-right:4px;"></span>Concluído</span>
-                        <span><span class="ia-dot" style="background:#f59e0b;margin-right:4px;"></span>Bot Capturando Agora</span>
-                        <span><span class="ia-dot" style="background:#71717a;margin-right:4px;"></span>Na Fila</span>
-                        <span><span class="ia-dot" style="background:#f43f5e;margin-right:4px;"></span>Falha</span>
-                        <span><span class="ia-dot" style="background:#38bdf8;margin-right:4px;"></span>Direção da Câmera (Heading)</span>
+                        <span><span class="ia-dot" style="background:#a78bfa;margin-right:4px;"></span>Rota Fixa (35m)</span>
+                        <span><span class="ia-dot" style="background:#10b981;margin-right:4px;"></span>Já Percorrido</span>
+                        <span><span class="ia-dot" style="background:#f59e0b;margin-right:4px;"></span>Posição Atual do Bot</span>
+                        <span><span class="ia-dot" style="background:#38bdf8;margin-right:4px;"></span>Câmera (Heading)</span>
+                        <span x-show="activeBotPoint" style="color:#f4f4f5;font-weight:600;" x-text="activeBotPoint ? ('Rua atual: ' + (activeBotPoint.via_nome || 'Via') + ' • Ponto #' + activeBotPoint.order) : ''"></span>
                     </div>
                 </div>
 
@@ -476,7 +470,26 @@
             let drawLayer = null;
             let liveMap = null;
             let liveLayer = null;
+            let liveCanvasRenderer = null;
             let fittedCollectionId = '';
+            let routeMapPoints = [];
+            let fullRouteBounds = null;
+
+            function ensureLeaflet() {
+                if (window.L) return Promise.resolve(window.L);
+                return new Promise((resolve) => {
+                    const existing = document.querySelector('script[data-leaflet-gc]');
+                    if (existing) {
+                        const wait = setInterval(() => { if (window.L) { clearInterval(wait); resolve(window.L); } }, 80);
+                        return;
+                    }
+                    const s = document.createElement('script');
+                    s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                    s.dataset.leafletGc = '1';
+                    s.onload = () => resolve(window.L);
+                    document.head.appendChild(s);
+                });
+            }
 
             return {
                 tab: 'monitoring',
@@ -495,6 +508,9 @@
                 compareIds: [],
                 progressPoints: [],
                 progressEvents: [],
+                completedPointsCount: 0,
+                routeMapTotal: 0,
+                activeBotPoint: null,
                 latestCapture: null,
                 feedback: '',
                 routeName: '',
@@ -517,11 +533,18 @@
                 fov: 90,
 
                 async init() {
-                    setTimeout(() => this.initLiveMap(), 120);
+                    await ensureLeaflet();
+                    this.initLiveMap();
                     this.loadDistricts();
                     await this.loadAll();
-                    setInterval(() => this.loadAll(), 4000);
-                    setInterval(() => { if (this.selectedCollection) this.fetchDetails(); }, 2000);
+                    setInterval(() => this.loadAll(), 5000);
+                    setInterval(() => { if (this.selectedCollection) this.fetchDetails(); }, 2500);
+                    setInterval(() => {
+                        const col = this.activeCollectionObj();
+                        if (this.selectedCollection && col && (col.status === 'running' || col.status === 'queued')) {
+                            this.fetchRouteMap();
+                        }
+                    }, 4000);
                 },
 
                 activeCollectionObj() {
@@ -540,7 +563,8 @@
 
                 initLiveMap() {
                     if (liveMap || !window.L || !document.getElementById('geocollector-live-map')) return;
-                    liveMap = L.map('geocollector-live-map').setView([-16.0715, -57.6789], 14);
+                    liveCanvasRenderer = L.canvas({ padding: 0.5 });
+                    liveMap = L.map('geocollector-live-map', { preferCanvas: true }).setView([-16.0715, -57.6789], 13);
                     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                         maxZoom: 17,
                         attribution: 'Esri World Imagery',
@@ -549,63 +573,110 @@
                     this.renderLiveRoute();
                 },
 
+                focusOnBot() {
+                    if (!liveMap || !this.activeBotPoint) return;
+                    liveMap.setView([this.activeBotPoint.latitude, this.activeBotPoint.longitude], 17, { animate: true });
+                },
+
+                fitFullRoute() {
+                    if (!liveMap || !fullRouteBounds) return;
+                    liveMap.fitBounds(fullRouteBounds.pad(0.08));
+                },
+
+                async fetchRouteMap() {
+                    if (!this.selectedCollection) return;
+                    try {
+                        const data = await fetch(`${API}/collections/${this.selectedCollection}/route-map`).then(x => x.json());
+                        routeMapPoints = data.points || [];
+                        this.routeMapTotal = data.total_points || 0;
+                        this.completedPointsCount = data.completed_points || 0;
+                        this.activeBotPoint = data.active_point || null;
+                        this.renderLiveRoute();
+                    } catch (e) {}
+                },
+
                 renderLiveRoute() {
                     if (!liveLayer || !window.L) return;
                     liveLayer.clearLayers();
-                    if (!this.progressPoints.length) return;
+                    if (!routeMapPoints.length) return;
 
-                    // Group points by street (via_id) so polylines follow the physical streets without jumping across blocks
+                    // Group compact points [lat, lon, statusCode, viaId, order] by street (viaId)
                     const byVia = new Map();
-                    const allLatLngs = [];
-                    this.progressPoints.forEach(p => {
-                        const ll = [p.latitude, p.longitude];
-                        allLatLngs.push(ll);
-                        const key = p.via_id != null ? String(p.via_id) : '__single__';
+                    let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+
+                    for (let i = 0; i < routeMapPoints.length; i++) {
+                        const p = routeMapPoints[i];
+                        const lat = p[0], lon = p[1], viaId = p[3];
+                        if (lat < minLat) minLat = lat;
+                        if (lat > maxLat) maxLat = lat;
+                        if (lon < minLon) minLon = lon;
+                        if (lon > maxLon) maxLon = lon;
+                        const key = viaId != null ? String(viaId) : '__single__';
                         if (!byVia.has(key)) byVia.set(key, []);
                         byVia.get(key).push(p);
-                    });
-
-                    byVia.forEach(pts => {
-                        const coords = pts.map(p => [p.latitude, p.longitude]);
-                        if (coords.length >= 2) {
-                            L.polyline(coords, { color: '#a78bfa', weight: 3.5, opacity: 0.9 }).addTo(liveLayer);
-                        }
-                        const doneCoords = pts.filter(p => p.status === 'completed').map(p => [p.latitude, p.longitude]);
-                        if (doneCoords.length >= 2) {
-                            L.polyline(doneCoords, { color: '#10b981', weight: 4.5, opacity: 0.95 }).addTo(liveLayer);
-                        }
-                    });
-
-                    this.progressPoints.forEach(pt => {
-                        const color = pt.status === 'completed' ? '#10b981'
-                            : pt.status === 'running' ? '#f59e0b'
-                            : pt.status === 'failed' ? '#f43f5e' : '#e4e4e7';
-                        const metaTip = pt.via_nome
-                            ? `#${pt.order} • ${pt.via_nome} (${pt.distance_m ?? 0}m | passo ${pt.step_meters ?? '-'}m | az ${pt.azimuth ?? 0}°) • ${pt.status}`
-                            : `#${pt.order} • ${pt.status}`;
-                        L.circleMarker([pt.latitude, pt.longitude], {
-                            radius: pt.status === 'running' ? 8 : 4.5,
-                            color: '#18181b',
-                            weight: 1.2,
-                            fillColor: color,
-                            fillOpacity: 0.95,
-                        }).bindTooltip(metaTip).addTo(liveLayer);
-                    });
-
-                    // Show heading ray for latest capture
-                    if (this.latestCapture) {
-                        const rad = (this.latestCapture.heading * Math.PI) / 180;
-                        const dLat = Math.cos(rad) * 0.0008;
-                        const dLon = Math.sin(rad) * 0.0008;
-                        L.polyline([
-                            [this.latestCapture.latitude, this.latestCapture.longitude],
-                            [this.latestCapture.latitude + dLat, this.latestCapture.longitude + dLon],
-                        ], { color: '#38bdf8', weight: 4 }).addTo(liveLayer);
                     }
 
-                    if (fittedCollectionId !== this.selectedCollection && allLatLngs.length) {
+                    // Draw all street polylines on HTML5 Canvas (60fps even for 1,700+ streets)
+                    byVia.forEach(pts => {
+                        if (pts.length >= 2) {
+                            L.polyline(pts.map(p => [p[0], p[1]]), {
+                                renderer: liveCanvasRenderer,
+                                color: '#a78bfa',
+                                weight: 2.5,
+                                opacity: 0.85,
+                            }).addTo(liveLayer);
+                        }
+                        const donePts = pts.filter(p => p[2] === 2);
+                        if (donePts.length >= 2) {
+                            L.polyline(donePts.map(p => [p[0], p[1]]), {
+                                renderer: liveCanvasRenderer,
+                                color: '#10b981',
+                                weight: 4,
+                                opacity: 0.95,
+                            }).addTo(liveLayer);
+                        }
+                    });
+
+                    // Draw equidistant capture dots on Canvas (downsample only visually if >10k? Canvas handles 24k easily!)
+                    const stride = routeMapPoints.length > 12000 ? 2 : 1;
+                    for (let i = 0; i < routeMapPoints.length; i += stride) {
+                        const p = routeMapPoints[i];
+                        const code = p[2];
+                        const color = code === 2 ? '#10b981' : code === 1 ? '#f59e0b' : code === 3 ? '#f43f5e' : '#f4f4f5';
+                        L.circleMarker([p[0], p[1]], {
+                            renderer: liveCanvasRenderer,
+                            radius: code === 1 ? 6 : 2.6,
+                            color: '#18181b',
+                            weight: 0.6,
+                            fillColor: color,
+                            fillOpacity: 0.9,
+                        }).addTo(liveLayer);
+                    }
+
+                    // Animated pulsing Bot Marker at activeBotPoint
+                    if (this.activeBotPoint) {
+                        const botIcon = L.divIcon({
+                            className: '',
+                            html: '<div class="ia-bot-pulse"></div>',
+                            iconSize: [16, 16],
+                            iconAnchor: [8, 8],
+                        });
+                        L.marker([this.activeBotPoint.latitude, this.activeBotPoint.longitude], { icon: botIcon })
+                            .bindTooltip(`BOT • Ponto #${this.activeBotPoint.order} • ${this.activeBotPoint.via_nome || 'Via'}`)
+                            .addTo(liveLayer);
+
+                        const az = this.latestCapture ? this.latestCapture.heading : ((this.activeBotPoint.azimuth || 0) + 90);
+                        const rad = (az * Math.PI) / 180;
+                        L.polyline([
+                            [this.activeBotPoint.latitude, this.activeBotPoint.longitude],
+                            [this.activeBotPoint.latitude + Math.cos(rad) * 0.001, this.activeBotPoint.longitude + Math.sin(rad) * 0.001],
+                        ], { renderer: liveCanvasRenderer, color: '#38bdf8', weight: 4 }).addTo(liveLayer);
+                    }
+
+                    fullRouteBounds = L.latLngBounds([[minLat, minLon], [maxLat, maxLon]]);
+                    if (fittedCollectionId !== this.selectedCollection) {
                         fittedCollectionId = this.selectedCollection;
-                        liveMap.fitBounds(L.latLngBounds(allLatLngs).pad(0.18));
+                        liveMap.fitBounds(fullRouteBounds.pad(0.08));
                     }
                 },
 
@@ -656,9 +727,11 @@
                         if (!this.colRouteId && this.routes[0]) this.colRouteId = this.routes[0].id;
                         if (!this.prescanRouteId && this.routes[0]) this.prescanRouteId = this.routes[0].id;
                         if (!this.selectedCollection && this.collections.length) {
+                            const master = this.collections.find(x => x.name.includes('Rota Fixa Oficial'));
                             const withCaps = this.collections.find(x => x.completed_captures > 0);
-                            this.selectedCollection = (withCaps || this.collections[0]).id;
+                            this.selectedCollection = (master || withCaps || this.collections[0]).id;
                             this.fetchDetails();
+                            this.fetchRouteMap();
                         }
                     } catch (e) {}
                 },
@@ -667,6 +740,7 @@
                     this.selectedCollection = id;
                     fittedCollectionId = '';
                     this.fetchDetails();
+                    this.fetchRouteMap();
                 },
 
                 async fetchDetails() {
@@ -678,9 +752,9 @@
                         ]);
                         this.progressPoints = p.points || [];
                         this.progressEvents = p.events || [];
+                        this.completedPointsCount = p.completed_points || 0;
                         this.latestCapture = p.latest_capture || null;
                         this.captures = caps.items || [];
-                        this.renderLiveRoute();
                     } catch (e) {}
                 },
 

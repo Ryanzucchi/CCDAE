@@ -140,13 +140,33 @@ def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db))
     if col is None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
+    completed_points_count = (
+        db.scalar(
+            select(func.count()).select_from(CapturePoint).where(
+                CapturePoint.collection_id == collection_id,
+                CapturePoint.status == "completed",
+            )
+        )
+        or 0
+    )
+
+    # Return a focused window of points around the current execution cursor (fast even for 25k+ city routes)
     points = db.scalars(
-        select(CapturePoint).where(CapturePoint.collection_id == collection_id).order_by(CapturePoint.execution_order)
+        select(CapturePoint)
+        .where(CapturePoint.collection_id == collection_id)
+        .order_by(CapturePoint.execution_order)
+        .offset(max(0, completed_points_count - 20))
+        .limit(120)
     ).all()
-    route_pts_map = {
-        rp.id: rp.metadata_json or {}
-        for rp in db.scalars(select(RoutePoint).where(RoutePoint.route_id == col.route_id)).all()
-    }
+    rp_ids = [p.route_point_id for p in points]
+    route_pts_map = (
+        {
+            rp.id: rp.metadata_json or {}
+            for rp in db.scalars(select(RoutePoint).where(RoutePoint.id.in_(rp_ids))).all()
+        }
+        if rp_ids
+        else {}
+    )
     events = db.scalars(
         select(CollectionEvent).where(CollectionEvent.collection_id == collection_id).order_by(CollectionEvent.created_at.desc()).limit(25)
     ).all()
@@ -178,6 +198,7 @@ def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db))
 
     return {
         "collection": _serialize_collection(col),
+        "completed_points": completed_points_count,
         "latest_capture": latest_capture_payload,
         "points": [
             {
@@ -205,6 +226,76 @@ def collection_progress(collection_id: uuid.UUID, db: Session = Depends(get_db))
             }
             for e in events
         ],
+    }
+
+
+@router.get("/{collection_id}/route-map")
+def collection_route_map(collection_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    """
+    Ultra-compact payload for rendering the entire city route (20k+ equidistant points
+    and street polylines) smoothly on Leaflet Canvas at 60fps.
+    Status codes: 0=pending, 1=running, 2=completed, 3=failed.
+    """
+    col = db.get(Collection, collection_id)
+    if col is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    rows = db.execute(
+        select(
+            CapturePoint.latitude,
+            CapturePoint.longitude,
+            CapturePoint.status,
+            CapturePoint.execution_order,
+            RoutePoint.metadata_json,
+        )
+        .join(RoutePoint, RoutePoint.id == CapturePoint.route_point_id)
+        .where(CapturePoint.collection_id == collection_id)
+        .order_by(CapturePoint.execution_order)
+    ).all()
+
+    status_map = {"pending": 0, "running": 1, "completed": 2, "failed": 3}
+    compact: list[list] = []
+    active_point = None
+    completed_count = 0
+
+    for lat, lon, st, order, meta in rows:
+        code = status_map.get(st, 0)
+        if code == 2:
+            completed_count += 1
+        m = meta or {}
+        via_id = m.get("via_id")
+        if code == 1 and active_point is None:
+            active_point = {
+                "order": order,
+                "latitude": lat,
+                "longitude": lon,
+                "via_nome": m.get("via_nome"),
+                "azimuth": m.get("azimuth", 0),
+                "distance_m": m.get("distance_m", 0),
+            }
+        compact.append([round(lat, 6), round(lon, 6), code, via_id, order])
+
+    # If none is currently 'running', show next pending point as the bot cursor
+    if active_point is None:
+        for lat, lon, st, order, meta in rows:
+            if st == "pending":
+                m = meta or {}
+                active_point = {
+                    "order": order,
+                    "latitude": lat,
+                    "longitude": lon,
+                    "via_nome": m.get("via_nome"),
+                    "azimuth": m.get("azimuth", 0),
+                    "distance_m": m.get("distance_m", 0),
+                }
+                break
+
+    return {
+        "collection_id": str(collection_id),
+        "total_points": len(compact),
+        "completed_points": completed_count,
+        "active_point": active_point,
+        "points": compact,
     }
 
 
